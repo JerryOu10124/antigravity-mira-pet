@@ -19,6 +19,28 @@ Mira now has **53 animations**, including 24 new poses. Fast commands can briefl
 
 ## Install
 
+### Install and open with one command
+
+macOS requires version 12 or later, or 13 or later with Python 3.14. If the original Python was removed, the installer backs up the broken environment under `~/.mira-paw/runtime-backup-*/` and rebuilds it.
+
+On Windows or macOS with Node.js 18+, npm and Git, run this in a terminal. If PowerShell blocks scripts, use `npx.cmd` in place of `npx`.
+
+```sh
+npx --yes github:JerryOu10124/antigravity-mira-pet
+```
+
+Or paste this into Antigravity:
+
+> Install and open Mira for me using the README at https://github.com/JerryOu10124/antigravity-mira-pet and verify that the player started.
+
+The installer reuses a compatible Python. If needed, it downloads and verifies uv from PyPI and uses it to install private Python 3.12 from GitHub in `~/.mira-paw/python`. It leaves your system PATH alone. Qt comes from PyPI. After the window opens, **restart Antigravity and start a new conversation** for agent events. Enable Mira in Plugins → Installed if needed.
+
+The installer saves a reusable Open-Mira launcher in `~/.mira-paw/`. Append `--no-open` to install only or `--preview` to try the animations without installing the plugin. For upgrades, close Mira and Antigravity first and run the command from a separate terminal. See backup and rollback instructions below.
+
+**For agents helping with installation** — Run the command above as the current user when asked to install. From a complete checkout, use `node install.cjs` directly. If Node is unavailable but compatible Python is installed, run `python3 setup_pet.py --open` (Windows `py -3 setup_pet.py --open`) in the checkout. Wait for confirmation that Mira is open. Report any failure and the restart step. Do not terminate the host, overwrite custom plugins or change security settings.
+
+### Manual ZIP installation
+
 You need **Google Antigravity App for desktop** with global plugins, hooks and sidecars enabled. The launcher scripts target Windows and macOS. You also need [64-bit Python](https://www.python.org/downloads/) 3.10–3.14 with `venv`. Python 3.12 is a good default.
 
 1. Download the ZIP above or get it from the [v1.1.0 release](https://github.com/JerryOu10124/antigravity-mira-pet/releases/tag/v1.1.0). Extract the entire archive. Open the folder containing `setup_pet.py`.

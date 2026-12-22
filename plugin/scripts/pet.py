@@ -9,8 +9,8 @@ from control import SIZES, inbox, process_controls
 from engine import GROUPS, LABELS, Engine, drain
 from hook import BASE
 from PySide6.QtCore import QLockFile, QPoint, Qt, QTimer
-from PySide6.QtGui import QCursor, QGuiApplication, QIcon, QMovie
-from PySide6.QtWidgets import QApplication, QLabel, QMenu, QSystemTrayIcon
+from PySide6.QtGui import QCursor, QGuiApplication, QIcon, QMovie, QPainter
+from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 
 ART = Path(__file__).resolve().parents[1] / "assets" / "states"
 SETTINGS = BASE / "position.json"
@@ -26,13 +26,12 @@ DEMO = tuple(INTRO + [k for k in LABELS if k not in INTRO])
 ICON = ART.parent / "logo.svg"
 
 
-class Mira(QLabel):
+class Mira(QWidget):
     def __init__(self, showcase=False):
         super().__init__(None, FLAGS)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow, True)
-        self.setAlignment(Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignHCenter)
         self.setWindowTitle("Mira · 猫爪")
         self.setWindowIcon(QIcon(str(ICON)))
         self.setCursor(Qt.CursorShape.OpenHandCursor)
@@ -169,11 +168,23 @@ class Mira(QLabel):
         point = self.pos() + QPoint(self.width() // 2, self.height())
         self.user_width = width
         self.setFixedSize(width, round(width * 288 / 368))
-        if self.movie_now:
-            self.movie_now.setScaledSize(self.size())
         if persist:
             self.move(point - QPoint(self.width() // 2, self.height()))
             self.save()
+
+    def paintEvent(self, event):
+        if not self.movie_now:
+            return
+        # Keep the native movie frame. A screen change can repaint even a paused frame.
+        ratio = self.devicePixelRatioF()
+        image = self.movie_now.currentImage().scaled(
+            self.size() * ratio,
+            Qt.AspectRatioMode.IgnoreAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+        image.setDevicePixelRatio(ratio)
+        with QPainter(self) as painter:
+            painter.drawImage(0, 0, image)
 
     def play(self, state):
         if state == self.state:
@@ -181,12 +192,11 @@ class Mira(QLabel):
         new = QMovie(str(ART / (state + ".webp")))
         if not new.isValid():
             raise RuntimeError("Invalid motion clip " + state)
-        new.setScaledSize(self.size())
         if self.movie_now:
             self.movie_now.stop()
             self.movie_now.deleteLater()
         self.movie_now = new
-        self.setMovie(new)
+        new.frameChanged.connect(self.update)
         new.start()
         if self.paused:
             new.setPaused(True)

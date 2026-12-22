@@ -19,6 +19,26 @@ Mira 是一个**透明置顶浮窗**，保留你原有的主题。把她拖到�
 
 ## 安装
 
+### 一条命令安装并打开
+
+macOS 最低版本为 12，使用 Python 3.14 时需要 macOS 13 或更高版本。若原 Python 已卸载，安装器会把失效环境备份到 `~/.mira-paw/runtime-backup-*/` 后重建。
+
+Windows 或 macOS 上已有 Node.js 18+、npm 和 Git 时，打开终端运行下面这条命令。Windows PowerShell 如果限制脚本执行，把 `npx` 换成 `npx.cmd` 即可。
+
+```sh
+npx --yes github:JerryOu10124/antigravity-mira-pet
+```
+
+也可以直接把这句话发给 Antigravity：
+
+> 请帮我安装并打开 Mira，按照 https://github.com/JerryOu10124/antigravity-mira-pet 的 README 操作，确认浮窗已启动。
+
+安装器优先复用本机 Python。缺少合适版本时，会从 PyPI 下载并校验 uv，再从 GitHub 下载专用 Python 3.12 到 `~/.mira-paw/python`，无需修改系统 PATH。首次安装还会从 PyPI 下载 Qt。浮窗打开后，**重启 Antigravity 并新建会话**，让插件接收事件。必要时在 Plugins → Installed 启用 Mira。
+
+启动器 Open-Mira 保存在 `~/.mira-paw/`，以后可以双击打开。只安装不打开可在命令末尾加 `--no-open`，只试播加 `--preview`。升级前先关闭 Mira 和 Antigravity，再从独立终端运行。备份与回退方法见下文。
+
+### 手动安装 ZIP
+
 请使用支持全局插件、Hooks 和 Sidecars 的 **Google Antigravity 桌面 App**。安装脚本适用于 Windows 和 macOS。电脑需要 [64 位 Python](https://www.python.org/downloads/) 3.10 至 3.14 和 `venv`，建议选 Python 3.12。
 
 1. 点击上方链接或前往[版本发布页](https://github.com/JerryOu10124/antigravity-mira-pet/releases/tag/v1.1.0)下载安装包。完整解压后，打开能看到 `setup_pet.py` 的那层文件夹。

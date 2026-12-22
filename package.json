@@ -1,0 +1,14 @@
+{
+  "name": "antigravity-mira-pet",
+  "version": "1.1.0",
+  "description": "Install and open Mira for Antigravity on Windows and macOS",
+  "repository": "github:JerryOu10124/antigravity-mira-pet",
+  "bin": { "antigravity-mira-pet": "install.cjs" },
+  "engines": { "node": ">=18" },
+  "files": [
+    "install.cjs", "setup_pet.py", "plugin/plugin.json", "plugin/assets/logo.svg",
+    "plugin/assets/states/*.webp", "plugin/scripts/*.py", "plugin/scripts/panel.html",
+    "README.zh-CN.md", "docs/animations.md", "先看这里.txt",
+    "Open-Mira.cmd", "Open-Mira.command", "Install-Windows.cmd", "Install-macOS.command"
+  ]
+}

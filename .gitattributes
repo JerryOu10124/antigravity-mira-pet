@@ -6,3 +6,4 @@
 *.cmd text eol=crlf
 *.webp binary
 *.gif binary
+*.cjs text eol=lf

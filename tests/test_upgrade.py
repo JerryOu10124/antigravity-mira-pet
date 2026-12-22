@@ -475,6 +475,31 @@ class Integration(unittest.TestCase):
             self.assertEqual(json.loads(path.with_suffix(".reply").read_bytes())["value"], "idea")
             self.assertFalse(path.exists())
 
+    def test_stock_player_upgrade(self):
+        with tempfile.TemporaryDirectory() as d:
+            target, staged = Path(d) / "installed", Path(d) / "incoming"
+            for folder in (target, staged):
+                (folder / "scripts").mkdir(parents=True)
+                (folder / "scripts/pet.py").write_bytes(b"old player")
+                (folder / "scripts/panel.html").write_bytes(b"panel\n")
+                (folder / "mcp_config.json").write_bytes(b"{}")
+            old = target / "scripts/pet.py"
+            (target / "scripts/panel.html").write_bytes(b"panel\r\n")
+            with (
+                patch.object(setup_pet, "TARGET", target),
+                patch.object(setup_pet, "V110_PLAYER", setup_pet.fingerprint(old)),
+            ):
+                self.assertEqual(setup_pet.check_target(staged), "same")
+                (staged / "scripts/pet.py").write_bytes(b"new player")
+                self.assertEqual(setup_pet.check_target(staged), "legacy")
+                for name in ("scripts/pet.py", "scripts/panel.html", "mcp_config.json"):
+                    path = target / name
+                    original = path.read_bytes()
+                    path.write_bytes(b"custom")
+                    with self.subTest(name=name), self.assertRaises(RuntimeError):
+                        setup_pet.check_target(staged)
+                    path.write_bytes(original)
+
     def test_rollback(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d) / "plugins"

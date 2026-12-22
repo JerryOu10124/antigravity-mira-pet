@@ -35,6 +35,7 @@ def art_digest(folder):
 
 
 CURRENT_ART = "40a413d0e403cb36677eeb88e283686a1556339c0eed9c71e1e5f4b86dee35b5"
+V110_PLAYER = "08a6308b2898c0e22a983569687255596171bae725dfdd4627a9553f49c72d2b"
 # Checksums for the two original distributions in order engine, hook, player.
 LEGACY = {
     (
@@ -75,10 +76,19 @@ def inventory(folder):
 def check_target(staged):
     existing = inventory(TARGET)
     incoming = inventory(staged)
-    if existing == incoming and all(
-        (TARGET / f).read_bytes() == (staged / f).read_bytes() for f in incoming
-    ):
-        return "same"
+    if existing == incoming:
+        changed = {
+            f for f in incoming if (TARGET / f).read_bytes() != (staged / f).read_bytes()
+        }
+        # These two text files can have different Git line endings on Windows.
+        for f in changed & {"assets/logo.svg", "scripts/panel.html"}:
+            if fingerprint(TARGET / f) == fingerprint(staged / f):
+                changed.remove(f)
+        if not changed:
+            return "same"
+        # Only the stock 1.1.0 player may be replaced by the high-DPI fix.
+        if changed == {"scripts/pet.py"} and fingerprint(TARGET / "scripts/pet.py") == V110_PLAYER:
+            return "legacy"
     legacy = {"plugin.json", *SCRIPTS, *CONFIGS}
     extras = {
         f
@@ -122,6 +132,25 @@ def switch(staged):
     print("Original plugin backed up at", backup)
 
 
+def ensure_pip(py):
+    probe = [str(py), "-I", "-m", "pip", "--version"]
+    quiet = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if subprocess.run(probe, **quiet).returncode == 0:
+        return
+    subprocess.run([str(py), "-I", "-m", "ensurepip", "--upgrade"], check=True)
+    if subprocess.run(probe, **quiet).returncode:
+        # Orphaned dist-info can make ensurepip report success with no pip module.
+        repair = """
+import ensurepip, pathlib, runpy, sys
+wheel = next((pathlib.Path(ensurepip.__file__).parent / '_bundled').glob('pip-*.whl'))
+sys.path.insert(0, str(wheel))
+sys.argv = ['pip', '--isolated', 'install', '--no-index', '--no-deps', '--ignore-installed', str(wheel)]
+runpy.run_module('pip', run_name='__main__', alter_sys=True)
+"""
+        subprocess.run([str(py), "-I", "-c", repair], check=True)
+        subprocess.run(probe, check=True)
+
+
 def prepare_runtime():
     if not (3, 10) <= sys.version_info[:2] < (3, 15):
         raise RuntimeError("Choose Python 3.10 to 3.14, preferably 3.12.")
@@ -129,11 +158,26 @@ def prepare_runtime():
         raise RuntimeError("Unexpected linked runtime path.")
     PRIVATE.mkdir(mode=0o700, parents=True, exist_ok=True)
     py = BIN / ("Scripts/python.exe" if WIN else "bin/python3")
-    if not py.is_file():
-        if BIN.exists() and not (BIN / "pyvenv.cfg").exists():
+    if BIN.exists():
+        if not (BIN / "pyvenv.cfg").is_file():
             raise RuntimeError(
                 "Existing runtime directory has an unexpected format. Nothing was replaced."
             )
+        # A venv launcher can survive removal of its base Python.
+        try:
+            healthy = subprocess.run(
+                [str(py), "-I", "-c", "import sys; sys.exit(not (3,10) <= sys.version_info[:2] < (3,15))"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            ).returncode == 0
+        except OSError as error:
+            if not isinstance(error, FileNotFoundError) and getattr(error, "winerror", None) not in (193, 216):
+                raise
+            healthy = False
+        if not healthy:
+            backup = Path(tempfile.mkdtemp(prefix="runtime-backup-", dir=PRIVATE)) / "runtime"
+            BIN.rename(backup)
+            print("Unusable Python environment backed up at", backup)
+    if not py.is_file():
         print("Creating isolated local Python environment...", flush=True)
         venv.EnvBuilder(with_pip=True, symlinks=not WIN).create(BIN)
     if not py.exists():
@@ -145,7 +189,9 @@ def prepare_runtime():
         "from PySide6.QtWidgets import QApplication; from PySide6.QtGui import QMovie",
     ]
     if subprocess.run(check, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
-        version = "6.9.3" if sys.version_info[:2] < (3, 14) else "6.11.1"
+        minor = int(subprocess.check_output([str(py), "-I", "-c", "import sys; print(sys.version_info.minor)"]))
+        version = "6.9.3" if minor < 14 else "6.11.1"
+        ensure_pip(py)
         print("Downloading the Qt window runtime from PyPI...", flush=True)
         subprocess.run(
             [
@@ -243,13 +289,23 @@ def install(py):
         switch(staged)
     print("Installed at", TARGET)
     print("Restart Antigravity App. Open Plugins > Installed and enable Mira if needed.")
-    print("Pin Mira via Plugins > ... > Show in Sidebar, or double-click Open-Mira.")
+    launcher = HERE / ("Open-Mira.cmd" if WIN else "Open-Mira.command")
+    if launcher.is_file():
+        local = PRIVATE / launcher.name
+        if not local.exists() and not local.is_symlink():
+            shutil.copy2(launcher, local)
+            if not WIN:
+                local.chmod(0o700)
+        print("Open Mira again with", local)
+    print("Pin Mira via Plugins > ... > Show in Sidebar.")
     print("Start a new conversation to check the events. Drag the pet onto the input box.")
 
 
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument(
+    mode = a.add_mutually_exclusive_group()
+    mode.add_argument("--open", action="store_true", help="Open Mira after installation.")
+    mode.add_argument(
         "--preview",
         action="store_true",
         help="Play sample animations without installing the plugin.",
@@ -262,6 +318,11 @@ def main():
         )
     else:
         install(py)
+        if args.open:
+            subprocess.run(
+                [str(py), "-B", "-E", "-s", str(TARGET / "scripts/control.py")], check=True
+            )
+            print("Mira is open. Restart Antigravity to enable agent events.")
 
 
 if __name__ == "__main__":
