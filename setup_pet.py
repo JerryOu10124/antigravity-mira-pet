@@ -36,6 +36,14 @@ def art_digest(folder):
 
 CURRENT_ART = "40a413d0e403cb36677eeb88e283686a1556339c0eed9c71e1e5f4b86dee35b5"
 V110_PLAYER = "08a6308b2898c0e22a983569687255596171bae725dfdd4627a9553f49c72d2b"
+STOCK_UI = {
+    "plugin.json": "a8ce0e1a04be6b4a54a104ccbc278dc38577f1e9c9c947a9362bb6f0f3274212",
+    "scripts/pet.py": "0df7c1140b92dd0beeb7285f32638b44b22c5d5c98f316913d90f90418eebf0e",
+    "scripts/control.py": "b100c6d5a6d78aac877e8d533ced518cc96f73221cdc7da6298117027ea15315",
+    "scripts/panel.py": "03d21acbdce1ea3d0a671745c42a1afd74855797a693b416b5f3876d3b5e3d20",
+    "scripts/panel.html": "e45688b6c30e0fc3440116c8c76a95a4dbda067a693f13d48dd44f81293d3f55",
+    "scripts/engine.py": "c97c32baa0034a04e2c823741f19ec5f2bca3bd309c40a3e7f9faba524f74603",
+}
 # Checksums for the two original distributions in order engine, hook, player.
 LEGACY = {
     (
@@ -86,6 +94,12 @@ def check_target(staged):
                 changed.remove(f)
         if not changed:
             return "same"
+        # Upgrade unmodified Chinese-only builds, including the high-DPI fix.
+        if changed == STOCK_UI.keys() and all(
+            fingerprint(TARGET / name) in ({digest, V110_PLAYER} if name == "scripts/pet.py" else {digest})
+            for name, digest in STOCK_UI.items()
+        ):
+            return "legacy"
         # Only the stock 1.1.0 player may be replaced by the high-DPI fix.
         if changed == {"scripts/pet.py"} and fingerprint(TARGET / "scripts/pet.py") == V110_PLAYER:
             return "legacy"
@@ -118,7 +132,7 @@ def switch(staged):
         staged.rename(TARGET)
         return
     if check_target(staged) == "same":
-        print("Mira 1.1.0 is already installed.")
+        print("Mira 1.2.0 is already installed.")
         return
     # Outside the plugin discovery tree and on the same volume. Keep the backup.
     backup = Path(tempfile.mkdtemp(prefix=".mira-backup-", dir=ROOT.parent)) / "mira-paw"
@@ -270,7 +284,7 @@ def install(py):
         meta = json.loads((staged / "plugin.json").read_text(encoding="utf-8"))
         if (
             meta["name"] != "mira-paw"
-            or meta["version"] != "1.1.0"
+            or meta["version"] != "1.2.0"
             or art_digest(staged / "assets/states") != CURRENT_ART
             or not {
                 "scripts/panel.py",

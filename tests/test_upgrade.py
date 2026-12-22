@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "plugin" / "scripts")]
 import control
 import panel
-from engine import GROUPS, LABELS, MODEL, Engine
+from engine import GROUPS, LABELS, MODEL, Engine, translate
 from hook import simplify
 from routes import INTENTS, TABLE, classify, shell
 
@@ -474,6 +474,31 @@ class Integration(unittest.TestCase):
             control.process_controls(lambda **args: args)
             self.assertEqual(json.loads(path.with_suffix(".reply").read_bytes())["value"], "idea")
             self.assertFalse(path.exists())
+
+    def test_language_preference(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(control, "INBOX", Path(d) / "controls"):
+            self.assertEqual(control.language(), "zh")
+            control.save_language("en")
+            self.assertEqual(control.language(), "en")
+            self.assertIn('let lang="en"', panel.page())
+            for invalid in ("fr", "", None, 1, []):
+                with self.assertRaises(ValueError):
+                    control.save_language(invalid)
+            self.assertEqual(control.language(), "en")
+            control.save_language("zh")
+            self.assertEqual(control.language(), "zh")
+            (Path(d) / "language.json").write_bytes(b"bad")
+            self.assertEqual(control.language(), "zh")
+
+    def test_english_activity(self):
+        for label in [*LABELS.values(), *GROUPS]:
+            self.assertEqual(translate(label, "zh"), label)
+            self.assertNotRegex(translate(label, "en"), "[一-鿿]")
+        engine = Engine()
+        engine.recent.append((1, "coding"))
+        self.assertTrue(engine.diagnostics("en")[-1].endswith("Editing code"))
+        self.assertTrue(engine.diagnostics()[-1].endswith(LABELS["coding"]))
+        self.assertNotRegex(" ".join(engine.diagnostics("en")), "[一-鿿]")
 
     def test_stock_player_upgrade(self):
         with tempfile.TemporaryDirectory() as d:

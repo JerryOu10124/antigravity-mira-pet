@@ -1,4 +1,4 @@
-# Mira 1.1.0 · Antigravity 猫爪桌宠
+# Mira 1.2.0 · Antigravity 猫爪桌宠
 
 [English](README.md) · **[一键安装](#一条命令安装并打开)** · [快速上手](先看这里.txt) · [53 种动作图鉴](docs/animations.md) · [安装和升级](#安装)
 
@@ -12,6 +12,10 @@
 </p>
 
 Mira 是一个**透明置顶浮窗**，保留你原有的主题。把她拖到输入框上沿，她会记住屏幕坐标和大小。切换到其他应用时她仍然可见，移动 Antigravity 窗口后需要手动调整位置。
+
+## 1.2 新功能
+
+右键点击 Mira，选择 **Language / 语言 → English**，也可以在侧栏顶部切换语言。默认中文，重启后保留上次选择。
 
 ## 1.1 新功能
 
@@ -43,7 +47,7 @@ Antigravity 可能会请你批准安装命令。部分终端在命令结束时�
 
 请使用支持全局插件、Hooks 和 Sidecars 的 **Google Antigravity 桌面 App**。安装脚本适用于 Windows 和 macOS。电脑需要 [64 位 Python](https://www.python.org/downloads/) 3.10 至 3.14 和 `venv`，建议选 Python 3.12。
 
-1. [下载 v1.1.0 安装包（Windows 和 macOS）](https://github.com/JerryOu10124/antigravity-mira-pet/releases/download/v1.1.0/antigravity-mira-pet-1.1.0.zip)，或前往[版本发布页](https://github.com/JerryOu10124/antigravity-mira-pet/releases/tag/v1.1.0)下载安装包。完整解压后，打开能看到 `setup_pet.py` 的那层文件夹。
+1. [下载 v1.2.0 安装包（Windows 和 macOS）](https://github.com/JerryOu10124/antigravity-mira-pet/releases/download/v1.2.0/antigravity-mira-pet-1.2.0.zip)，或前往[版本发布页](https://github.com/JerryOu10124/antigravity-mira-pet/releases/tag/v1.2.0)下载安装包。完整解压后，打开能看到 `setup_pet.py` 的那层文件夹。
 2. 若桌宠正在运行，右键 Mira 选择「关闭本次浮窗」，完全退出 Antigravity，用当前账户运行对应的安装程序。首次安装会从 PyPI 下载 PySide6 Essentials 和所需组件。
 
    | 系统 | 双击运行 | 也可在当前目录打开终端执行 |
@@ -58,7 +62,7 @@ Antigravity 可能会请你批准安装命令。部分终端在命令结束时�
 
 **想先看看动作？** 在上表的终端命令后加 ` --preview`。例如 Windows 运行 `py -3.12 setup_pet.py --preview`。预览会准备独立 Python 环境、循环演示常用动作，不安装插件，也不接收 Agent 事件。右键选择「退出预览」即可关闭。
 
-**从旧版升级**　可以直接运行上面的安装程序。安装器会识别原装的 Mira-Pet 和公开的 1.0.0 版本，验证程序文件、动画和本地配置，备份旧目录到 `~/.gemini/config/.mira-backup-*/mira-paw/`，再整体更新。原来的位置和大小保存在 `~/.mira-paw/position.json`。若提示装过自定义版，先退出程序，把原插件目录完整移到插件目录之外留存，再安装。回退时退出两端，把当前 Mira 文件夹移出插件目录，再把备份中的 `mira-paw` 文件夹放回原处。
+**从旧版升级**　可以直接运行上面的安装程序。安装器会识别原装的 Mira-Pet 和公开的 1.0.0、1.1.0 版本，验证程序文件、动画和本地配置，备份旧目录到 `~/.gemini/config/.mira-backup-*/mira-paw/`，再整体更新。原来的位置和大小保存在 `~/.mira-paw/position.json`。若提示装过自定义版，先退出程序，把原插件目录完整移到插件目录之外留存，再安装。回退时退出两端，把当前 Mira 文件夹移出插件目录，再把备份中的 `mira-paw` 文件夹放回原处。
 
 ## 以后怎么打开
 

@@ -1,4 +1,4 @@
-# Mira for Antigravity 1.1.0
+# Mira for Antigravity 1.2.0
 
 [简体中文](README.zh-CN.md) · **[One-command install](#install-and-open-with-one-command)** · [53 animations](docs/animations.md) · [Install](#install)
 
@@ -12,6 +12,10 @@ Mira is a desktop pet for Google Antigravity. Click **Mira · 猫爪** in the si
 </p>
 
 Mira runs as a **transparent, always-on-top desktop window**. Drag her into place once. She remembers her screen position and size, stays visible over other apps and leaves your Antigravity theme alone. If you move the app window, drag her again.
+
+## New in 1.2
+
+Right-click Mira and choose **Language / 语言 → English**, or select **English** in the sidebar. Mira starts in Chinese and remembers your choice.
 
 ## New in 1.1
 
@@ -45,7 +49,7 @@ The installer saves a reusable Open-Mira launcher in `~/.mira-paw/`. Append `--n
 
 You need **Google Antigravity App for desktop** with global plugins, hooks and sidecars enabled. The launcher scripts target Windows and macOS. You also need [64-bit Python](https://www.python.org/downloads/) 3.10–3.14 with `venv`. Python 3.12 is a good default.
 
-1. [Download the v1.1.0 ZIP for Windows and macOS](https://github.com/JerryOu10124/antigravity-mira-pet/releases/download/v1.1.0/antigravity-mira-pet-1.1.0.zip) or get it from the [v1.1.0 release](https://github.com/JerryOu10124/antigravity-mira-pet/releases/tag/v1.1.0). Extract the entire archive. Open the folder containing `setup_pet.py`.
+1. [Download the v1.2.0 ZIP for Windows and macOS](https://github.com/JerryOu10124/antigravity-mira-pet/releases/download/v1.2.0/antigravity-mira-pet-1.2.0.zip) or get it from the [v1.2.0 release](https://github.com/JerryOu10124/antigravity-mira-pet/releases/tag/v1.2.0). Extract the entire archive. Open the folder containing `setup_pet.py`.
 2. Close Mira via its right-click menu, then quit Antigravity completely. Run the installer for your computer under your regular account. The first run downloads PySide6 Essentials and its dependencies from PyPI.
 
    | System | Double-click | Or run in this folder |
@@ -60,7 +64,7 @@ The installer creates local launch commands for each computer. Run it on each ma
 
 **Want a preview first?** Add `--preview` to the terminal command above. This sets up the local Python environment and plays sample clips without installing the plugin or listening to agent events. Right-click and choose **退出预览** to quit.
 
-**Upgrade from 1.0**　Run the installer in the extracted folder. It verifies both original distributions, backs up a stock plugin to `~/.gemini/config/.mira-backup-*/mira-paw/` and preserves `~/.mira-paw/position.json`. If custom files are detected, the installer stops. Move the old plugin outside the plugins folder and keep it safe before trying again. To roll back, close both apps, move the new plugin out and return the backup to its original location.
+**Upgrade from 1.0 or 1.1**　Run the installer in the extracted folder. It verifies the installed files, backs up a stock plugin to `~/.gemini/config/.mira-backup-*/mira-paw/` and preserves `~/.mira-paw/position.json`. If custom files are detected, the installer stops. Move the old plugin outside the plugins folder and keep it safe before trying again. To roll back, close both apps, move the new plugin out and return the backup to its original location.
 
 ## Open Mira again
 

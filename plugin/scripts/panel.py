@@ -7,24 +7,29 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from control import ACTIONS, control
-from engine import GROUPS, LABELS
+from control import ACTIONS, control, language
+from engine import GROUPS, LABELS, translate
+
+
+def t(text):
+    return translate(text, language())
+
 
 URI = "ui://mira-paw/controls.html"
 MIME = "text/html;profile=mcp-app"
-RESOURCE = {"uri": URI, "name": "Mira · 猫爪", "mimeType": MIME}
+RESOURCE = {"uri": URI, "name": t("Mira · 猫爪"), "mimeType": MIME}
 TOOLS = [
     {
         "name": "mira_open",
-        "title": "Mira · 猫爪",
+        "title": t("Mira · 猫爪"),
         "description": "Show the local Mira companion and its control panel.",
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
         "_meta": {
             "ui": {"resourceUri": URI, "visibility": ["app"]},
             "com.google.antigravity/ui": {
                 "entrypoints": [
-                    {"type": "global", "title": "Mira · 猫爪"},
-                    {"type": "aux_pane", "title": "Mira · 猫爪"},
+                    {"type": "global", "title": t("Mira · 猫爪")},
+                    {"type": "aux_pane", "title": t("Mira · 猫爪")},
                 ]
             },
         },
@@ -59,6 +64,8 @@ def page():
     art = {"idle": clip("idle")}
     return (
         source.replace("__ART__", json.dumps(art))
+        .replace("__LANG__", json.dumps(language()))
+        .replace("__EN__", json.dumps({v: translate(v, "en") for v in [*LABELS.values(), *GROUPS]}))
         .replace("__LABELS__", json.dumps(LABELS))
         .replace("__GROUPS__", json.dumps(GROUPS))
     )
@@ -69,7 +76,7 @@ def dispatch(method, params):
         return {
             "protocolVersion": params.get("protocolVersion", "2025-11-25"),
             "capabilities": {"tools": {}, "resources": {}},
-            "serverInfo": {"name": "mira-paw", "version": "1.1.0", "title": "Mira · 猫爪"},
+            "serverInfo": {"name": "mira-paw", "version": "1.2.0", "title": t("Mira · 猫爪")},
         }
     if method == "ping":
         return {}
@@ -103,13 +110,13 @@ def dispatch(method, params):
                     result["art"] = clip(state)
             else:
                 raise ValueError
-            desc = result.get("caption", "Mira 未启动")
+            desc = result.get("caption") or t("Mira 未启动")
             return {"content": [{"type": "text", "text": desc}], "structuredContent": result}
         except (TypeError, ValueError, OSError, RuntimeError):
             return {
                 "isError": True,
                 "content": [
-                    {"type": "text", "text": "未能联系 Mira，请用安装包里的 Open-Mira 启动浮窗。"}
+                    {"type": "text", "text": t("未能联系 Mira，请用安装包里的 Open-Mira 启动浮窗。")}
                 ],
             }
     raise LookupError

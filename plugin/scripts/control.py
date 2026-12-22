@@ -13,7 +13,7 @@ from engine import LABELS
 
 SIZES = (138, 184, 230, 276, 368)
 INBOX = Path.home() / ".mira-paw" / "controls"
-ACTIONS = ("show", "hide", "home", "pause", "resume", "status", "resize", "preview", "auto")
+ACTIONS = ("show", "hide", "home", "pause", "resume", "status", "resize", "preview", "auto", "language")
 HERE = Path(__file__).resolve().parent
 
 
@@ -23,6 +23,9 @@ def checked(action, value=None):
     if action == "resize":
         if type(value) is not int or value not in SIZES:
             raise ValueError("Invalid size")
+    elif action == "language":
+        if value not in ("zh", "en"):
+            raise ValueError("Invalid language")
     elif action == "preview":
         if not isinstance(value, str) or value not in LABELS:
             raise ValueError("Unknown animation")
@@ -42,6 +45,19 @@ def publish(path, value):
     with tmp.open("x", encoding="utf-8") as f:
         json.dump(value, f, ensure_ascii=False)
     os.replace(tmp, path)
+
+
+def language():
+    try:
+        return "en" if json.loads((INBOX.parent / "language.json").read_bytes()) == "en" else "zh"
+    except (OSError, ValueError):
+        return "zh"
+
+
+def save_language(value):
+    checked("language", value)
+    inbox()
+    publish(INBOX.parent / "language.json", value)
 
 
 def process_controls(handler):
@@ -82,7 +98,9 @@ def control(action, value=None):
                 return json.loads(reply.read_bytes())
             if i == 11:
                 if action not in ("show", "home", "preview"):
-                    return {"running": False, "visible": False}
+                    if action == "language":
+                        save_language(value)
+                    return {"running": False, "visible": False, "language": language()}
                 # A second player exits if the first one already holds the lock.
                 start_player()
             time.sleep(0.05)

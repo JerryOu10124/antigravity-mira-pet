@@ -5,8 +5,8 @@ import sys
 import time
 from pathlib import Path
 
-from control import SIZES, inbox, process_controls
-from engine import GROUPS, LABELS, Engine, drain
+from control import SIZES, inbox, language, process_controls, save_language
+from engine import GROUPS, LABELS, Engine, drain, translate
 from hook import BASE
 from PySide6.QtCore import QLockFile, QPoint, Qt, QTimer
 from PySide6.QtGui import QCursor, QGuiApplication, QIcon, QMovie, QPainter
@@ -32,7 +32,8 @@ class Mira(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow, True)
-        self.setWindowTitle("Mira · 猫爪")
+        self.language = language()
+        self.setWindowTitle(self.t("Mira · 猫爪"))
         self.setWindowIcon(QIcon(str(ICON)))
         self.setCursor(Qt.CursorShape.OpenHandCursor)
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -79,18 +80,25 @@ class Mira(QWidget):
             if QSystemTrayIcon.isSystemTrayAvailable():
                 self.tray = QSystemTrayIcon(QIcon(str(ICON)), self)
                 self.tray_menu = QMenu(self)
-                for label, token in [
-                    ("显示 Mira", "show"),
-                    ("隐藏", "hide"),
-                    ("移回当前屏幕", "home"),
-                ]:
-                    self.tray_menu.addAction(label, lambda _=False, cmd=token: self.command(cmd))
-                self.tray_menu.addSeparator()
-                self.tray_menu.addAction("退出浮窗", QApplication.quit)
+                self.populate_tray()
                 self.tray.setContextMenu(self.tray_menu)
                 self.tray.activated.connect(self.tray_click)
-                self.tray.setToolTip("Mira · 猫爪")
+                self.tray.setToolTip(self.t("Mira · 猫爪"))
                 self.tray.show()
+
+    def t(self, text):
+        return translate(text, self.language)
+
+    def populate_tray(self):
+        self.tray_menu.clear()
+        for label, token in [
+            (self.t("显示 Mira"), "show"),
+            (self.t("隐藏"), "hide"),
+            (self.t("移回当前屏幕"), "home"),
+        ]:
+            self.tray_menu.addAction(label, lambda _=False, cmd=token: self.command(cmd))
+        self.tray_menu.addSeparator()
+        self.tray_menu.addAction(self.t("退出浮窗"), QApplication.quit)
 
     def tray_click(self, kind):
         if kind == QSystemTrayIcon.ActivationReason.Trigger:
@@ -103,6 +111,14 @@ class Mira(QWidget):
             pass
 
     def command(self, action, value=None):
+        if action == "language":
+            if not self.showcase:
+                save_language(value)
+            self.language = value
+            self.setWindowTitle(self.t("Mira · 猫爪"))
+            if self.tray:
+                self.populate_tray()
+            self.update_status()
         if action == "home":
             self.home()
             self.save()
@@ -130,21 +146,22 @@ class Mira(QWidget):
             self.update_status()
         return {
             "running": True,
+            "language": self.language,
             "visible": self.isVisible(),
             "paused": self.paused,
             "width": self.user_width,
             "state": self.state if self.isVisible() else self.engine.current,
             "caption": self.status_label()
             if self.isVisible()
-            else "已隐藏 · " + LABELS[self.engine.current],
-            "recent": self.engine.diagnostics(),
+            else self.t("已隐藏") + " · " + self.t(LABELS[self.engine.current]),
+            "recent": self.engine.diagnostics(self.language),
         }
 
     def status_label(self):
-        title = "动作预览" if self.showcase or self.custom else self.engine.caption
+        title = self.t("动作预览") if self.showcase or self.custom else self.t(self.engine.caption)
         if self.state == "thinking":
-            return LABELS[self.state]
-        return title + " · " + LABELS[self.state]
+            return self.t(LABELS[self.state])
+        return title + " · " + self.t(LABELS[self.state])
 
     def home(self):
         s = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
@@ -228,14 +245,14 @@ class Mira(QWidget):
         if getattr(self, "tray", None):
             self.tray.setToolTip("Mira · " + self.status_label())
         if self.showcase or self.custom:
-            status = "演示中"
+            status = self.t("演示中")
         elif not self.engine.seen:
-            status = "已启动，等候本机首个事件"
+            status = self.t("已启动，等候本机首个事件")
         else:
-            status = "最近收到事件  " + time.strftime(
+            status = self.t("最近收到事件") + "  " + time.strftime(
                 "%H:%M:%S", time.localtime(self.engine.last_event)
             )
-        self.setToolTip(self.status_label() + "\n" + status + "\n拖动定位   右键菜单")
+        self.setToolTip(self.status_label() + "\n" + status + "\n" + self.t("拖动定位   右键菜单"))
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
@@ -255,41 +272,50 @@ class Mira(QWidget):
     def menu(self, point):
         menu = QMenu(self)
         head = menu.addAction(
-            ("演示" if self.showcase or self.custom else "Mira") + " · " + LABELS[self.state]
+            (self.t("演示") if self.showcase or self.custom else "Mira") + " · " + self.t(LABELS[self.state])
         )
         head.setEnabled(False)
         if not self.showcase:
             live = menu.addAction(
-                ("最近事件  " + time.strftime("%H:%M:%S", time.localtime(self.engine.last_event)))
+                (self.t("最近事件") + "  " + time.strftime("%H:%M:%S", time.localtime(self.engine.last_event)))
                 if self.engine.seen
-                else "等待本机首个事件"
+                else self.t("等待本机首个事件")
             )
             live.setEnabled(False)
-            log = menu.addMenu("最近动作与联动诊断")
-            for line in self.engine.diagnostics():
+            log = menu.addMenu(self.t("最近动作与联动诊断"))
+            for line in self.engine.diagnostics(self.language):
                 log.addAction(line).setEnabled(False)
         menu.addSeparator()
-        sizes = menu.addMenu("显示大小")
+        languages = menu.addMenu("Language / 语言")
+        language_actions = {}
+        for code, name in (("zh", "中文"), ("en", "English")):
+            option = languages.addAction(name)
+            option.setCheckable(True)
+            option.setChecked(code == self.language)
+            language_actions[option] = code
+        sizes = menu.addMenu(self.t("显示大小"))
         choices = {
             sizes.addAction(str(n) + " px" + ("    ✓" if n == self.user_width else "")): n
             for n in SIZES
         }
-        preview = menu.addMenu("试播动作 · 5 秒")
+        preview = menu.addMenu(self.t("试播动作 · 5 秒"))
         opts = {}
         for title, keys in GROUPS.items():
-            group = preview.addMenu(title)
+            group = preview.addMenu(self.t(title))
             for k in keys.split():
-                opts[group.addAction(LABELS[k])] = k
-        back = menu.addAction("恢复自动切换")
-        hold = menu.addAction("继续动画" if self.paused else "暂停动画")
-        reset = menu.addAction("重置位置")
+                opts[group.addAction(self.t(LABELS[k]))] = k
+        back = menu.addAction(self.t("恢复自动切换"))
+        hold = menu.addAction(self.t("继续动画") if self.paused else self.t("暂停动画"))
+        reset = menu.addAction(self.t("重置位置"))
         menu.addSeparator()
         hide = (
-            menu.addAction("隐藏到托盘" if self.tray else "隐藏浮窗") if not self.showcase else None
+            menu.addAction(self.t("隐藏到托盘") if self.tray else self.t("隐藏浮窗")) if not self.showcase else None
         )
-        leave = menu.addAction("退出预览" if self.showcase else "关闭本次浮窗")
+        leave = menu.addAction(self.t("退出预览") if self.showcase else self.t("关闭本次浮窗"))
         picked = menu.exec(self.mapToGlobal(point))
-        if picked in choices:
+        if picked in language_actions:
+            self.command("language", language_actions[picked])
+        elif picked in choices:
             self.resize_pet(choices[picked])
         elif picked in opts:
             self.command("preview", opts[picked])

@@ -1,10 +1,12 @@
-Mira 1.1.0 · Antigravity 猫爪桌宠
+Mira 1.2.0 · Antigravity 猫爪桌宠
+
+Right-click Mira → Language / 语言 → English
 
 第一次安装、从旧版升级
 
 1. 完整解压。右键桌宠选「关闭本次浮窗」，再完全退出 Antigravity。
 2. Windows 双击 Install-Windows.cmd。macOS 双击 Install-macOS.command。
-   已装原版 1.0 可以直接升级。位置、大小保留，旧插件自动备份。
+   已装原版 1.0 或 1.1 可以直接升级。位置、大小保留，旧插件自动备份。
 3. 重启 Antigravity，确认 Plugins → Installed → Mira · 猫爪 已启用。
    在左侧 Plugins 旁点 ⋯，在 Show in Sidebar 下勾选 Mira · 猫爪。
    勾选一次即可。以后直接点侧栏里的 Mira。

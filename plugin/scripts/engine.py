@@ -143,21 +143,27 @@ class Engine:
         self.current = "idle"
         self.caption = "当前状态"
 
-    def diagnostics(self):
+    def diagnostics(self, language="zh"):
         c = self.counts
         items = [
             f"模型调用 {c['PreInvocation']} 次",
             f"工具开始 {c['PreToolUse']} 次 · 结束 {c['PostToolUse']} 次",
             f"通用动作 {c['generic']} 次",
         ]
+        if language == "en":
+            items = [
+                f"Model calls: {c['PreInvocation']}",
+                f"Tools started: {c['PreToolUse']} · Finished: {c['PostToolUse']}",
+                f"Generic actions: {c['generic']}",
+            ]
         if not self.seen:
             items.append("等待首次事件 · 请打开新会话")
         elif not c["PreToolUse"] and not c["PostToolUse"]:
             items.append("尚未收到工具事件")
         elif not c["PreToolUse"]:
             items.append("只收到工具结束事件")
-        return items + [
-            time.strftime("%H:%M:%S", time.localtime(t)) + "  " + LABELS[s]
+        return [translate(item, language) for item in items] + [
+            time.strftime("%H:%M:%S", time.localtime(t)) + "  " + translate(LABELS[s], language)
             for t, s in reversed(self.recent)
         ]
 
@@ -316,3 +322,104 @@ class Engine:
         self.current = state
         self.caption = caption
         return state
+
+
+ENGLISH = {
+    "安装依赖 · 拆包": "Installing dependencies",
+    "构建项目 · 搭积木": "Building a project",
+    "下载文件": "Downloading files",
+    "上传文件": "Uploading files",
+    "处理表格": "Working with spreadsheets",
+    "制作或查看演示": "Working with slides",
+    "数据库操作": "Working with databases",
+    "截取画面": "Taking a screenshot",
+    "处理音频": "Processing audio",
+    "操作终端": "Using the terminal",
+    "清理文件": "Cleaning up files",
+    "服务与网络": "Managing network services",
+    "整理笔记": "Organizing notes",
+    "拼图推演": "Solving a puzzle",
+    "灵光一闪": "Having an idea",
+    "推敲思路": "Thinking it through",
+    "整理目录": "Organizing folders",
+    "检查与审阅": "Reviewing work",
+    "压缩与解压": "Packing or unpacking files",
+    "地图与路线": "Planning a route",
+    "调整配置": "Adjusting settings",
+    "喝茶休息": "Tea break",
+    "容器与部署": "Deploying containers",
+    "处理图像与设计": "Editing images and designs",
+    "发呆": "Daydreaming",
+    "打盹": "Napping",
+    "会话启动": "Starting a session",
+    "思考 · 模型调用中": "Waiting for the model",
+    "模型返回 · 整理中": "Reviewing the response",
+    "阅读文件": "Reading files",
+    "查找资料": "Searching for information",
+    "浏览网页": "Browsing the web",
+    "写计划": "Writing a plan",
+    "写文档": "Writing a document",
+    "写代码 · 编辑文件": "Editing code",
+    "作图": "Drawing",
+    "处理视频": "Processing video",
+    "执行命令": "Running a command",
+    "运行测试": "Running tests",
+    "调试修复": "Debugging",
+    "版本管理": "Managing versions",
+    "调用外部工具": "Calling an external tool",
+    "协作 · 子任务": "Working with teammates",
+    "设置定时任务": "Scheduling a task",
+    "等你回答": "Waiting for your reply",
+    "后台任务": "Running a background task",
+    "使用工具": "Using a tool",
+    "本轮完成": "Turn complete",
+    "出现错误": "Something went wrong",
+    "达到本轮上限": "Turn limit reached",
+    "已取消": "Canceled",
+    "本轮停止": "Turn stopped",
+    "状态待更新": "Waiting for an update",
+    "思考和日常": "Thinking and breaks",
+    "开发和终端": "Development and terminal",
+    "文件和数据": "Files and data",
+    "浏览和创作": "Browsing and media",
+    "协作和结果": "Collaboration and results",
+    "当前状态": "Now",
+    "刚刚完成": "Just finished",
+    "刚刚完成 · 模型调用中": "Just finished · Waiting for the model",
+    "指令提示 · 模型调用中": "From your prompt · Waiting for the model",
+    "模型调用中": "Waiting for the model",
+    "等待首次事件 · 请打开新会话": "Start a new session to see activity",
+    "尚未收到工具事件": "No tool activity yet",
+    "只收到工具结束事件": "Only tool completions received",
+    "Mira · 猫爪": "Mira · Paw",
+    "显示 Mira": "Show Mira",
+    "隐藏": "Hide",
+    "移回当前屏幕": "Move to this screen",
+    "退出浮窗": "Quit Mira",
+    "已隐藏": "Hidden",
+    "动作预览": "Preview",
+    "演示中": "Previewing",
+    "已启动，等候本机首个事件": "Ready, waiting for activity",
+    "最近收到事件": "Last event",
+    "拖动定位   右键菜单": "Drag to move · Right-click for options",
+    "演示": "Preview",
+    "最近事件": "Last event",
+    "等待本机首个事件": "Waiting for activity",
+    "最近动作与联动诊断": "Recent activity and diagnostics",
+    "显示大小": "Window size",
+    "试播动作 · 5 秒": "Preview for 5 seconds",
+    "恢复自动切换": "Resume automatic switching",
+    "继续动画": "Resume",
+    "暂停动画": "Pause",
+    "重置位置": "Reset position",
+    "隐藏到托盘": "Hide in tray",
+    "隐藏浮窗": "Hide Mira",
+    "退出预览": "Exit preview",
+    "关闭本次浮窗": "Quit Mira",
+    "Mira 未启动": "Mira is not running",
+    "未能联系 Mira，请用安装包里的 Open-Mira 启动浮窗。": "Could not reach Mira. Run Open-Mira from the installation package.",
+}
+
+
+def translate(text, language):
+    return ENGLISH.get(text, text) if language == "en" else text
