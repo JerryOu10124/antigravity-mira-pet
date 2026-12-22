@@ -31,7 +31,9 @@ npx --yes github:JerryOu10124/antigravity-mira-pet
 
 也可以直接把这句话发给 Antigravity：
 
-> 请帮我安装并打开 Mira，按照 https://github.com/JerryOu10124/antigravity-mira-pet 的 README 操作，确认浮窗已启动。
+> 请安装并打开 https://github.com/JerryOu10124/antigravity-mira-pet 的 main 分支最新版。按 README 的 npx 一键安装方式执行，完成后确认浮窗状态。
+
+Antigravity 可能会请你批准安装命令。部分终端在命令结束时会关闭浮窗。此时重启 Antigravity，或在文件管理器中打开 `~/.mira-paw/`，双击 Open-Mira 即可，无需重装。Windows 可在资源管理器地址栏输入 `%USERPROFILE%\.mira-paw`。
 
 安装器优先复用本机 Python。缺少合适版本时，会从 PyPI 下载并校验 uv，再从 GitHub 下载专用 Python 3.12 到 `~/.mira-paw/python`，无需修改系统 PATH。首次安装还会从 PyPI 下载 Qt。浮窗打开后，**重启 Antigravity 并新建会话**，让插件接收事件。必要时在 Plugins → Installed 启用 Mira。
 

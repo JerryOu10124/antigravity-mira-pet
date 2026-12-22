@@ -31,7 +31,9 @@ npx --yes github:JerryOu10124/antigravity-mira-pet
 
 Or paste this into Antigravity:
 
-> Install and open Mira for me using the README at https://github.com/JerryOu10124/antigravity-mira-pet and verify that the player started.
+> Install and open the latest main branch of https://github.com/JerryOu10124/antigravity-mira-pet using the one-command npx instructions in the README. Check the player status after installation.
+
+Antigravity may ask you to approve the command. Some terminals close the player when the command finishes. Restart Antigravity or double-click Open-Mira in `~/.mira-paw/` to bring it back without reinstalling. On Windows, paste `%USERPROFILE%\.mira-paw` into File Explorer.
 
 The installer reuses a compatible Python. If needed, it downloads and verifies uv from PyPI and uses it to install private Python 3.12 from GitHub in `~/.mira-paw/python`. It leaves your system PATH alone. Qt comes from PyPI. After the window opens, **restart Antigravity and start a new conversation** for agent events. Enable Mira in Plugins → Installed if needed.
 
