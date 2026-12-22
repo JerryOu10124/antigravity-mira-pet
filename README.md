@@ -1,6 +1,6 @@
 # Mira for Antigravity 1.1.0
 
-[简体中文](README.zh-CN.md) · **[Download v1.1.0 for Windows & macOS](https://github.com/JerryOu10124/antigravity-mira-pet/releases/download/v1.1.0/antigravity-mira-pet-1.1.0.zip)** · [53 animations](docs/animations.md) · [Install](#install)
+[简体中文](README.zh-CN.md) · **[One-command install](#install-and-open-with-one-command)** · [53 animations](docs/animations.md) · [Install](#install)
 
 Mira is a desktop pet for Google Antigravity. Click **Mira · 猫爪** in the sidebar to call her back. She opens a box when dependencies install, stacks blocks during a build, and brings out a calculator for spreadsheets. Her rainbow companion follows along.
 
@@ -41,11 +41,11 @@ The installer saves a reusable Open-Mira launcher in `~/.mira-paw/`. Append `--n
 
 **For agents helping with installation** — Run the command above as the current user when asked to install. From a complete checkout, use `node install.cjs` directly. If Node is unavailable but compatible Python is installed, run `python3 setup_pet.py --open` (Windows `py -3 setup_pet.py --open`) in the checkout. Wait for confirmation that Mira is open. Report any failure and the restart step. Do not terminate the host, overwrite custom plugins or change security settings.
 
-### Manual ZIP installation
+### Manual installation (optional)
 
 You need **Google Antigravity App for desktop** with global plugins, hooks and sidecars enabled. The launcher scripts target Windows and macOS. You also need [64-bit Python](https://www.python.org/downloads/) 3.10–3.14 with `venv`. Python 3.12 is a good default.
 
-1. Download the ZIP above or get it from the [v1.1.0 release](https://github.com/JerryOu10124/antigravity-mira-pet/releases/tag/v1.1.0). Extract the entire archive. Open the folder containing `setup_pet.py`.
+1. [Download the v1.1.0 ZIP for Windows and macOS](https://github.com/JerryOu10124/antigravity-mira-pet/releases/download/v1.1.0/antigravity-mira-pet-1.1.0.zip) or get it from the [v1.1.0 release](https://github.com/JerryOu10124/antigravity-mira-pet/releases/tag/v1.1.0). Extract the entire archive. Open the folder containing `setup_pet.py`.
 2. Close Mira via its right-click menu, then quit Antigravity completely. Run the installer for your computer under your regular account. The first run downloads PySide6 Essentials and its dependencies from PyPI.
 
    | System | Double-click | Or run in this folder |
