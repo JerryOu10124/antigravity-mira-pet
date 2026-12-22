@@ -1,6 +1,6 @@
 # Mira for Antigravity
 
-[简体中文](README.zh-CN.md) · [All 29 animations](docs/animations.md) · [Installation](#install)
+[简体中文](README.zh-CN.md) · **[Download v1.0.0 for Windows & macOS](https://github.com/JerryOu10124/antigravity-mira-pet/releases/download/v1.0.0/antigravity-mira-pet-1.0.0.zip)** · [All 29 animations](docs/animations.md) · [Install](#install)
 
 Mira sits above your prompt box with a tiny floating companion. She takes out a laptop when the agent edits code, sets up an easel for image tools and raises her hand when a tool asks you a question. Leave them alone for a while and they fall asleep together.
 
@@ -17,7 +17,7 @@ Mira runs as a **transparent, always-on-top desktop window**. Drag her into plac
 
 You need **Google Antigravity App for desktop** with global plugins, hooks and sidecars enabled. The launcher scripts target Windows and macOS. You also need [64-bit Python](https://www.python.org/downloads/) 3.10–3.14 with `venv`. Python 3.12 is a good default.
 
-1. On the repository page, choose **Code → Download ZIP**. Extract the **whole** archive. Open the folder containing `setup_pet.py`.
+1. Download the ZIP above or get it from [Releases](https://github.com/JerryOu10124/antigravity-mira-pet/releases/latest). Extract the **whole** archive. Open the folder containing `setup_pet.py`.
 2. Quit Antigravity completely. Run the installer for your computer under your regular account. The first run downloads PySide6 Essentials and its dependencies from PyPI.
 
    | System | Double-click | Or run in this folder |

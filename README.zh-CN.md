@@ -1,6 +1,6 @@
 # Mira · Antigravity 猫爪桌宠
 
-[English](README.md) · [29 种动作图鉴](docs/animations.md) · [直接看安装步骤](#安装)
+[English](README.md) · **[下载 v1.0.0 安装包（Windows 和 macOS）](https://github.com/JerryOu10124/antigravity-mira-pet/releases/download/v1.0.0/antigravity-mira-pet-1.0.0.zip)** · [29 种动作图鉴](docs/animations.md) · [安装步骤](#安装)
 
 Agent 改代码时，Mira 抱起笔记本敲键盘。调用绘图工具时，她架起画板。需要你回答时，她会举手，旁边的小伙伴也跟着举起问号。闲下来一会儿，两只就一起打盹。
 
@@ -17,7 +17,7 @@ Mira 是一个**透明置顶浮窗**，保留你原有的主题。把她拖到�
 
 请使用支持全局插件、Hooks 和 Sidecars 的 **Google Antigravity 桌面 App**。安装脚本适用于 Windows 和 macOS。电脑需要 [64 位 Python](https://www.python.org/downloads/) 3.10 至 3.14 和 `venv`，建议选 Python 3.12。
 
-1. 在仓库首页点击 **Code → Download ZIP**，完整解压。打开能看到 `setup_pet.py` 的那层文件夹。
+1. 点击上方链接下载安装包，或前往[版本发布页](https://github.com/JerryOu10124/antigravity-mira-pet/releases/latest)下载。完整解压后，打开能看到 `setup_pet.py` 的那层文件夹。
 2. 完全退出 Antigravity，用当前账户运行对应的安装程序。首次安装会从 PyPI 下载 PySide6 Essentials 和所需组件。
 
    | 系统 | 双击运行 | 也可在当前目录打开终端执行 |
