@@ -5,11 +5,12 @@ import sys
 import time
 from pathlib import Path
 
-from engine import LABELS, Engine, drain
+from control import SIZES, inbox, process_controls
+from engine import GROUPS, LABELS, Engine, drain
 from hook import BASE
 from PySide6.QtCore import QLockFile, QPoint, Qt, QTimer
-from PySide6.QtGui import QCursor, QGuiApplication, QMovie
-from PySide6.QtWidgets import QApplication, QLabel, QMenu
+from PySide6.QtGui import QCursor, QGuiApplication, QIcon, QMovie
+from PySide6.QtWidgets import QApplication, QLabel, QMenu, QSystemTrayIcon
 
 ART = Path(__file__).resolve().parents[1] / "assets" / "states"
 SETTINGS = BASE / "position.json"
@@ -20,21 +21,9 @@ FLAGS = (
     | Qt.WindowType.WindowDoesNotAcceptFocus
     | Qt.WindowType.NoDropShadowWindowHint
 )
-DEMO = (
-    "startup",
-    "thinking",
-    "read",
-    "coding",
-    "drawing",
-    "browse",
-    "run",
-    "tests",
-    "ask",
-    "done",
-    "idle",
-    "sleep",
-)
-SIZES = (138, 184, 230, 276, 368)
+INTRO = "startup puzzle notes idea install build download upload coding terminal inspect archive audio clean map tea".split()
+DEMO = tuple(INTRO + [k for k in LABELS if k not in INTRO])
+ICON = ART.parent / "logo.svg"
 
 
 class Mira(QLabel):
@@ -45,6 +34,7 @@ class Mira(QLabel):
         self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow, True)
         self.setAlignment(Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignHCenter)
         self.setWindowTitle("Mira · 猫爪")
+        self.setWindowIcon(QIcon(str(ICON)))
         self.setCursor(Qt.CursorShape.OpenHandCursor)
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(self.menu)
@@ -79,10 +69,83 @@ class Mira(QLabel):
         else:
             self.move(dest)
         self.timer = QTimer(self)
-        self.timer.setInterval(160)
+        self.timer.setInterval(120)
         self.timer.timeout.connect(self.update_status)
         self.update_status()
         self.timer.start()
+        self.tray = None
+        if not showcase:
+            inbox()
+            self.timer.timeout.connect(self.handle_commands)
+            if QSystemTrayIcon.isSystemTrayAvailable():
+                self.tray = QSystemTrayIcon(QIcon(str(ICON)), self)
+                self.tray_menu = QMenu(self)
+                for label, token in [
+                    ("显示 Mira", "show"),
+                    ("隐藏", "hide"),
+                    ("移回当前屏幕", "home"),
+                ]:
+                    self.tray_menu.addAction(label, lambda _=False, cmd=token: self.command(cmd))
+                self.tray_menu.addSeparator()
+                self.tray_menu.addAction("退出浮窗", QApplication.quit)
+                self.tray.setContextMenu(self.tray_menu)
+                self.tray.activated.connect(self.tray_click)
+                self.tray.setToolTip("Mira · 猫爪")
+                self.tray.show()
+
+    def tray_click(self, kind):
+        if kind == QSystemTrayIcon.ActivationReason.Trigger:
+            self.command("show" if self.isHidden() else "hide")
+
+    def handle_commands(self):
+        try:
+            process_controls(self.command)
+        except OSError:
+            pass
+
+    def command(self, action, value=None):
+        if action == "home":
+            self.home()
+            self.save()
+        if action in ("show", "home", "preview"):
+            if not any(
+                screen.availableGeometry().contains(self.geometry().center())
+                for screen in QGuiApplication.screens()
+            ):
+                self.home()
+            self.showNormal()
+            self.raise_()
+        elif action == "hide":
+            self.hide()
+        elif action == "resize":
+            self.resize_pet(value)
+        elif action == "auto":
+            self.custom = None
+        if action == "preview":
+            self.custom = value
+            self.end = time.time() + 5
+        if action in ("pause", "resume", "preview"):
+            self.paused = action == "pause"
+            self.movie_now.setPaused(self.paused)
+        if action in ("auto", "preview", "show", "hide", "home"):
+            self.update_status()
+        return {
+            "running": True,
+            "visible": self.isVisible(),
+            "paused": self.paused,
+            "width": self.user_width,
+            "state": self.state if self.isVisible() else self.engine.current,
+            "caption": self.status_label()
+            if self.isVisible()
+            else "已隐藏 · " + LABELS[self.engine.current],
+            "recent": self.engine.diagnostics(),
+        }
+
+    def status_label(self):
+        title = "动作预览" if self.showcase or self.custom else self.engine.caption
+        if self.state == "thinking":
+            return LABELS[self.state]
+        return title + " · " + LABELS[self.state]
 
     def home(self):
         s = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
@@ -142,8 +205,18 @@ class Mira(QLabel):
             target = self.custom
         else:
             self.custom = None
+        if self.isHidden() and self.movie_now and target != self.state:
+            self.movie_now.setPaused(True)
+            return
         self.play(target)
-        prefix = "动作预览" if self.showcase or self.custom else "当前状态"
+        if self.movie_now:
+            if self.paused or self.isHidden():
+                if self.movie_now.state() == QMovie.MovieState.Running:
+                    self.movie_now.setPaused(True)
+            elif self.movie_now.state() == QMovie.MovieState.Paused:
+                self.movie_now.setPaused(False)
+        if getattr(self, "tray", None):
+            self.tray.setToolTip("Mira · " + self.status_label())
         if self.showcase or self.custom:
             status = "演示中"
         elif not self.engine.seen:
@@ -152,7 +225,7 @@ class Mira(QLabel):
             status = "最近收到事件  " + time.strftime(
                 "%H:%M:%S", time.localtime(self.engine.last_event)
             )
-        self.setToolTip(prefix + " · " + LABELS[target] + "\n" + status + "\n拖动定位   右键菜单")
+        self.setToolTip(self.status_label() + "\n" + status + "\n拖动定位   右键菜单")
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
@@ -182,6 +255,9 @@ class Mira(QLabel):
                 else "等待本机首个事件"
             )
             live.setEnabled(False)
+            log = menu.addMenu("最近动作与联动诊断")
+            for line in self.engine.diagnostics():
+                log.addAction(line).setEnabled(False)
         menu.addSeparator()
         sizes = menu.addMenu("显示大小")
         choices = {
@@ -189,19 +265,24 @@ class Mira(QLabel):
             for n in SIZES
         }
         preview = menu.addMenu("试播动作 · 5 秒")
-        opts = {preview.addAction(LABELS[k]): k for k in LABELS}
+        opts = {}
+        for title, keys in GROUPS.items():
+            group = preview.addMenu(title)
+            for k in keys.split():
+                opts[group.addAction(LABELS[k])] = k
         back = menu.addAction("恢复自动切换")
         hold = menu.addAction("继续动画" if self.paused else "暂停动画")
         reset = menu.addAction("重置位置")
         menu.addSeparator()
+        hide = (
+            menu.addAction("隐藏到托盘" if self.tray else "隐藏浮窗") if not self.showcase else None
+        )
         leave = menu.addAction("退出预览" if self.showcase else "关闭本次浮窗")
         picked = menu.exec(self.mapToGlobal(point))
         if picked in choices:
             self.resize_pet(choices[picked])
         elif picked in opts:
-            self.custom = opts[picked]
-            self.end = time.time() + 5
-            self.update_status()
+            self.command("preview", opts[picked])
         elif picked == back:
             self.custom = None
             self.update_status()
@@ -211,6 +292,8 @@ class Mira(QLabel):
         elif picked == reset:
             self.home()
             self.save()
+        elif hide and picked == hide:
+            self.command("hide")
         elif picked == leave:
             QApplication.quit()
         menu.deleteLater()
@@ -226,11 +309,13 @@ if __name__ == "__main__":
     app = QApplication(sys.argv)
     app.setApplicationName("Mira")
     if not preview:
+        app.setQuitOnLastWindowClosed(False)
         lock = QLockFile(str(BASE / "display.lock"))
         if not lock.tryLock(0):
             sys.exit(0)
     pet = Mira(preview)
     pet.show()
+    pet.update_status()
     if "--check" in sys.argv:
         QTimer.singleShot(950, app.quit)
     sys.exit(app.exec())

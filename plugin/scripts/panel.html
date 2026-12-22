@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mira · 猫爪</title>
+<style>
+:root{color-scheme:light dark;--bg:#f8f8fa;--text:#232328;--muted:#63636c;--line:#dedee5;--chip:#ececf1;--ink:#252535;--paper:#fff;--accent:#6a57b6;--online:#219978}
+@media(prefers-color-scheme:dark){:root{--bg:#18181a;--text:#f0eff6;--muted:#aaa9b5;--line:#343438;--chip:#29292f;--ink:#d7ceff;--paper:#22202b;--accent:#c4b4ff;--online:#6bdbad}}
+[data-mode="dark"]{--bg:#18181a;--text:#f0eff6;--muted:#aaa9b5;--line:#343438;--chip:#29292f;--ink:#d7ceff;--paper:#22202b;--accent:#c4b4ff;--online:#6bdbad}
+[data-mode="light"]{--bg:#f8f8fa;--text:#232328;--muted:#63636c;--line:#dedee5;--chip:#ececf1;--ink:#252535;--paper:#fff;--accent:#6a57b6;--online:#219978}
+*{box-sizing:border-box}
+body{margin:0;background:var(--color-background-primary,var(--bg));color:var(--text);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft Yahei",sans-serif}
+main{max-width:660px;margin:0 auto;padding:clamp(14px,4vw,38px)}
+header,.line,.small,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1,h2,p{margin:0}h1{font-size:18px;font-weight:620;letter-spacing:-.45px}h2{font-weight:600;font-size:14px}
+small,.small,#summary,#notice,footer{font-size:12px;color:var(--muted)}
+#dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+#dot.on{background:var(--online)}
+.hero{text-align:center;margin:-10px 0 20px}
+img{display:block;margin:auto;width:clamp(186px,60%,248px);max-width:100%;height:auto}
+#caption{margin:10px auto 0;font-size:16px;font-weight:600;letter-spacing:.2px}
+#notice{margin-top:5px;min-height:19px}
+button,select{color:inherit;font:inherit;font-size:13px;border:1px solid var(--line);background:transparent;min-width:0;height:36px;border-radius:9px;padding:0 12px;cursor:pointer;font-weight:500}
+button:hover,select:hover{background:var(--chip)}
+button:disabled{opacity:.45;cursor:default}
+option,optgroup{background:var(--bg);color:var(--text)}
+button.primary{background:var(--ink);color:var(--paper);border-color:transparent;font-weight:650}
+button.primary:hover{filter:brightness(1.12)}
+.line button{flex:1;padding:0 5px}
+.row{padding:14px 0;border-top:1px solid var(--line)}
+#size{display:flex;gap:2px;padding:3px;background:var(--chip);border-radius:9px}
+#size button{height:25px;font-variant-numeric:tabular-nums;font-size:12px;border:0;padding:0 8px;border-radius:6px}
+#size button.active{color:var(--paper);background:var(--ink)}
+#demo{display:flex;align-items:center;gap:6px;max-width:75%}
+#states{max-width:198px;flex:1}#test{padding:0 9px;white-space:nowrap}
+section{border-top:1px solid var(--line);padding-top:16px}
+#summary{margin-top:6px;display:flex;flex-wrap:wrap;column-gap:12px;row-gap:2px}ol{padding:0;list-style:none;margin:8px 0 0}
+li{display:flex;gap:16px;padding:6px 0;font-size:13px}
+time{color:var(--muted);font-variant-numeric:tabular-nums}
+footer{margin:15px 0 2px;border-top:1px solid var(--line);padding-top:12px}
+@media(max-width:390px){.row{align-items:start;flex-direction:column}#demo,#size{max-width:100%;width:100%}#states{max-width:none}#size button{flex:1}.line{flex-wrap:wrap}.line button{min-width:64px}.hero{margin-top:-5px}}
+</style>
+</head>
+<body><main>
+<header><h1>Mira <small>· 猫爪</small></h1><span class="small"><i id="dot"></i><span id="live">连接中</span></span></header>
+<div class="hero"><img alt="Mira 和漂浮伙伴" id="pet" width="368" height="288"><p role="status" id="caption">正在连接桌宠</p><p id="notice">在浮窗上拖动，可以调整位置</p></div>
+<div class="line" style="margin-bottom:20px"><button id="show" class="primary">显示 Mira</button><button id="home">找回位置</button><button id="pause">暂停动画</button></div>
+<div class="row"><h2>浮窗大小</h2><div id="size" aria-label="宽度，单位为像素"></div></div>
+<div class="row"><h2>试播动作</h2><div id="demo"><select aria-label="选择动作" id="states"></select><button id="test">播放 5 秒</button></div></div>
+<section><h2>最近动作</h2><p id="summary">等待本机工具事件</p><ol id="recent"></ol></section>
+<footer>仅显示本次运行的动作和计数。关闭这个面板后，Mira 会继续在桌面上陪你。</footer>
+</main>
+<script>
+const art=__ART__,labels=__LABELS__,groups=__GROUPS__;
+const $=id=>document.getElementById(id);
+let serial=0,online=false,last={},busy=false,artKey='',pending=new Map();
+function post(msg){window.parent.postMessage({jsonrpc:"2.0",...msg},"*")}
+function rpc(method,params){
+ const id=++serial;
+ return new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>{pending.delete(id);reject(new Error("连接超时"))},8000);
+  pending.set(id,{resolve,reject,timer});post({method,params,id})
+ })
+}
+function mode(v){if(v?.theme)document.documentElement.dataset.mode=v.theme}
+window.addEventListener("message",e=>{
+ if(e.source!==parent||!e.data||e.data.jsonrpc!=="2.0")return;
+ const d=e.data;
+ if(d.method==="ui/notifications/host-context-changed"){mode(d.params);return}
+ if(d.method==="ui/notifications/tool-result"){if(d.params?.structuredContent&&!last.running)paint(d.params.structuredContent);return}
+ if(d.method==="ping"){post({id:d.id,result:{}});return}
+ const h=pending.get(d.id);if(!h)return;
+ clearTimeout(h.timer);pending.delete(d.id);d.error?h.reject(d.error):h.resolve(d.result)
+});
+function setArt(key){
+ if(!(key in art))key='idle';
+ if(key!==artKey){$('pet').src=art[key];artKey=key}
+}
+function paint(v){
+ if(v.art && v.art.startsWith('data:image/webp;base64,')){
+   const key=v.visible?v.state:'tea';
+   if(key in labels)art[key]=v.art;
+   delete v.art
+ }
+ last=v;
+ setArt(v.visible?v.state:'tea');
+ $('dot').classList.toggle("on",!!v.visible);
+ $('live').textContent=v.visible?(v.paused?'已暂停':'正在显示'):v.running?'已隐藏':'未启动';
+ $('caption').textContent=v.running?v.caption:'Mira 正在休息';
+ $('notice').textContent=v.visible?'拖动桌宠调整位置，右键打开快捷菜单':'点击「显示 Mira」即可唤回浮窗';
+ $('show').textContent=v.visible?'隐藏浮窗':'显示 Mira';
+ $('pause').textContent=v.paused?'继续动画':'暂停动画';$('pause').disabled=!v.running;
+ for(let el of $('size').children){el.classList.toggle('active',Number(el.value)===v.width);el.disabled=!v.running}
+ let recent=v.recent||[];
+ $('summary').replaceChildren(...(recent.length?recent.slice(0,3):["等待本机工具事件"]).map(x=>{const el=document.createElement("span");el.textContent=x;return el}));
+ let nodes=recent.slice(3,9).map(line=>{const item=document.createElement('li');const stamp=document.createElement('time');if(/^\d\d:/.test(line)){stamp.textContent=line.slice(0,8);item.append(stamp,line.slice(10))}else item.textContent=line;return item});
+ $('recent').replaceChildren(...nodes);
+}
+function lost(){
+ $('live').textContent="未连接";$('dot').classList.remove('on');$('caption').textContent="还没连上 Mira";
+ $('notice').textContent="重新打开面板，或双击安装包里的 Open-Mira";
+ $('show').textContent="重新连接"
+}
+async function act(action,value){
+ if(busy){if(action!=="status")setTimeout(()=>act(action,value),160);return}
+ if(!online){connect();return}
+ busy=true;
+ try{
+ const reply=await rpc("tools/call",{name:"mira_control",arguments:{action,value,shown:artKey}});
+ if(reply?.isError||!reply?.structuredContent)throw Error();
+ paint(reply.structuredContent)
+ }catch{lost();last={}}finally{busy=false}
+}
+for(const [group,keys] of Object.entries(groups)){
+ const section=document.createElement('optgroup');section.label=group;
+ for(const key of keys.split(' '))section.append(new Option(labels[key],key));
+ $('states').append(section)
+}
+$('states').value='build';
+for(const w of [138,184,230,276,368]){
+ const el=document.createElement('button');el.textContent=w;el.value=w;el.onclick=()=>act('resize',w);$('size').append(el)
+}
+$('show').onclick=()=>act(last.visible?'hide':'show');
+$('home').onclick=()=>act('home');$('pause').onclick=()=>act(last.paused?'resume':'pause');
+$('test').onclick=()=>act('preview',$('states').value);
+async function connect(){
+ if(busy)return;
+ busy=true;
+ try{
+ const info=await rpc('ui/initialize',{protocolVersion:"2026-01-26",appInfo:{name:"Mira",version:"1.1.0"},appCapabilities:{}});
+ mode(info?.hostContext);post({method:'ui/notifications/initialized',params:{}});
+ online=true
+ }catch{lost()}finally{busy=false}
+ if(online)act('status')
+}
+setArt('idle');connect();
+setInterval(()=>{if(online&&!document.hidden&&!busy)act('status')},3200)
+</script>
+</body>
+</html>

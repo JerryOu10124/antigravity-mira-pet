@@ -1,10 +1,43 @@
-# 29 animations · 29 种动作
+# 53 animations · 53 种动作
 
 [English guide](../README.md) · [中文安装说明](../README.zh-CN.md)
 
-These are the actual transparent clips the app plays. Open the right-click menu and select **试播动作 · 5 秒** to preview any one of them. Short events can overlap or be skipped. The [classifier](../plugin/scripts/hook.py) and [state engine](../plugin/scripts/engine.py) determine which animation wins.
+These are the actual transparent clips the app plays. Open the right-click menu and select **试播动作 · 5 秒** to preview any one of them. Short events can overlap or be skipped. The [classifier](../plugin/scripts/routes.py) and [state engine](../plugin/scripts/engine.py) determine which animation wins.
 
 下方展示的是插件实际播放的透明动画。在桌宠的右键菜单中选「试播动作 · 5 秒」可单独查看。多个事件可能重叠，较短的动作有时会跳过。工具名称和命令特征用于推断当前动作。
+
+## New in 1.1 · 新增动作
+
+**模型调用中** means waiting for the model. A changing pose alone cannot tell you which task it is completing. **刚刚完成** marks a recent tool replay.
+
+「模型调用中」的几种姿势只表示等待模型返回。「刚刚完成」指短命令回放。指令提示、工具调用和模型等待的区别见[中文说明](../README.zh-CN.md)。
+
+| Animation · 动画 | Example trigger | 触发示例 |
+| :---: | --- | --- |
+| <img src="../plugin/assets/states/install.webp" width="138" alt="Install · 拆箱装依赖"><br>**Install** · 拆箱装依赖 | `npm ci`, `uv pip install` | 安装软件包或依赖 |
+| <img src="../plugin/assets/states/build.webp" width="138" alt="Build · 搭积木"><br>**Build** · 搭积木 | `npm run build`, `cargo build` | 编译或构建项目 |
+| <img src="../plugin/assets/states/download.webp" width="138" alt="Download · 接收文件"><br>**Download** · 接收文件 | `wget`, `curl -o` | 文件下载 |
+| <img src="../plugin/assets/states/upload.webp" width="138" alt="Upload · 放纸飞机"><br>**Upload** · 放纸飞机 | `curl -T`, `upload_file` | 文件上传 |
+| <img src="../plugin/assets/states/sheets.webp" width="138" alt="Spreadsheets · 按计算器"><br>**Spreadsheets** · 按计算器 | Spreadsheet tools or .xlsx | 操作表格或读取 CSV |
+| <img src="../plugin/assets/states/slides.webp" width="138" alt="Slides · 展示图表"><br>**Slides** · 展示图表 | Presentation tools or .pptx | 处理演示文稿 |
+| <img src="../plugin/assets/states/database.webp" width="138" alt="Database · 文件柜归档"><br>**Database** · 文件柜归档 | `sqlite3`, `execute_sql` | 数据库查询或脚本 |
+| <img src="../plugin/assets/states/camera.webp" width="138" alt="Screenshot · 拍照"><br>**Screenshot** · 拍照 | `browser_take_screenshot` | 浏览器截屏 |
+| <img src="../plugin/assets/states/audio.webp" width="138" alt="Audio · 听音乐"><br>**Audio** · 听音乐 | Audio or transcription tools | 音频、转写及语音工具 |
+| <img src="../plugin/assets/states/terminal.webp" width="138" alt="Console · 操作老电脑"><br>**Console** · 操作老电脑 | `manage_task` with `send_input` | 向后台任务输入内容 |
+| <img src="../plugin/assets/states/clean.webp" width="138" alt="Clean · 扫地"><br>**Clean** · 扫地 | `Remove-Item`, `npm uninstall` | 文件清理或卸载软件包 |
+| <img src="../plugin/assets/states/server.webp" width="138" alt="Server · 接网线"><br>**Server** · 接网线 | `python -m http.server`, `npm run dev` | 启动本地服务 |
+| <img src="../plugin/assets/states/notes.webp" width="138" alt="Notes · 记笔记"><br>**Notes** · 记笔记 | Model wait or note tool | 模型等待变体或笔记工具 |
+| <img src="../plugin/assets/states/puzzle.webp" width="138" alt="Puzzle · 拼图"><br>**Puzzle** · 拼图 | Model wait | 模型等待变体 |
+| <img src="../plugin/assets/states/idea.webp" width="138" alt="Idea · 点亮灯泡"><br>**Idea** · 点亮灯泡 | Model wait | 模型等待变体 |
+| <img src="../plugin/assets/states/orb.webp" width="138" alt="Crystal ball · 看水晶球"><br>**Crystal ball** · 看水晶球 | Model wait | 模型等待变体 |
+| <img src="../plugin/assets/states/folders.webp" width="138" alt="Folders · 整理文件夹"><br>**Folders** · 整理文件夹 | `mkdir`, `Copy-Item` | 新建或移动文件 |
+| <img src="../plugin/assets/states/inspect.webp" width="138" alt="Review · 批改长卷"><br>**Review** · 批改长卷 | `ruff check`, `tsc --noEmit` | 静态检查或代码审阅 |
+| <img src="../plugin/assets/states/archive.webp" width="138" alt="Archive · 压行李箱"><br>**Archive** · 压行李箱 | `tar`, `7z`, `Compress-Archive` | 压缩或解压 |
+| <img src="../plugin/assets/states/map.webp" width="138" alt="Maps · 看地图"><br>**Maps** · 看地图 | Geocoding or directions | 地图地点或路线查询 |
+| <img src="../plugin/assets/states/tools.webp" width="138" alt="Configuration · 翻工具箱"><br>**Configuration** · 翻工具箱 | Configuration edit, e.g. .toml | 调整配置 |
+| <img src="../plugin/assets/states/tea.webp" width="138" alt="Tea · 喝茶"><br>**Tea** · 喝茶 | Idle for about 38 seconds | 空闲约 38 秒，90 秒后转为打盹 |
+| <img src="../plugin/assets/states/cloud.webp" width="138" alt="Cloud · 抱云朵"><br>**Cloud** · 抱云朵 | `docker compose up`, `kubectl` | 容器、部署或云端工具 |
+| <img src="../plugin/assets/states/tablet.webp" width="138" alt="Design · 用数位板"><br>**Design** · 用数位板 | Image edits, `magick`, Figma | 有原图输入的绘图、设计工具 |
 
 ## Getting started · 开始工作
 
@@ -27,7 +60,7 @@ These are the actual transparent clips the app plays. Open the right-click menu 
 | <img src="../plugin/assets/states/drawing.webp" width="138" alt="Drawing · 作图"><br>**Drawing** · 作图 | Call an image or chart tool such as `generate_image`. | 调用 `generate_image` 或可识别的绘图工具。 |
 | <img src="../plugin/assets/states/video.webp" width="138" alt="Video · 处理视频"><br>**Video** · 处理视频 | Run a video tool or an `ffmpeg` command. | 调用视频工具或执行 `ffmpeg` 命令。 |
 | <img src="../plugin/assets/states/run.webp" width="138" alt="Running a command · 执行命令"><br>**Running a command** · 执行命令 | Run a shell command with no more specific match. | 执行未归入其他类别的终端命令。 |
-| <img src="../plugin/assets/states/tests.webp" width="138" alt="Testing · 运行测试"><br>**Testing** · 运行测试 | Use a test runner or linter such as `pytest` or `npm test`. | 运行 `pytest`、`npm test` 等测试或检查命令。 |
+| <img src="../plugin/assets/states/tests.webp" width="138" alt="Testing · 运行测试"><br>**Testing** · 运行测试 | Use a test runner such as `pytest` or `npm test`. | 运行 `pytest`、`npm test` 等测试命令。 |
 | <img src="../plugin/assets/states/fix.webp" width="138" alt="Debugging · 调试修复"><br>**Debugging** · 调试修复 | Use a recognized debugger, repair tool or fix flag. | 调用调试器、修复工具或使用修复参数。 |
 | <img src="../plugin/assets/states/git.webp" width="138" alt="Version control · 版本管理"><br>**Version control** · 版本管理 | Recognized Git or GitHub tools and commands. | 使用可识别的 Git 或 GitHub 工具及命令。 |
 

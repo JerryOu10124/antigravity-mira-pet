@@ -27,58 +27,99 @@ WHITE_PIN_ART = "af53542084daf0ac2eb55fa19c0a8b70962a4d7c2cf84008692bf44149f3180
 
 def art_digest(folder):
     files = sorted(folder.glob("*.webp"))
-    if len(files) != 29 or any(p.is_symlink() or not p.is_file() for p in files):
+    if len(files) not in {29, 53} or any(p.is_symlink() or not p.is_file() for p in files):
         return None
     return sha256(
         b"".join(p.name.encode() + sha256(p.read_bytes()).digest() for p in files)
     ).hexdigest()
 
 
-def update_art():
-    """Apply this visual revision to an unmodified animation set only."""
-    assets = TARGET / "assets"
-    current = assets / "states"
-    if any(
-        p.is_symlink() or not p.is_dir() or p.resolve() != p.absolute()
-        for p in (TARGET, assets, current)
+CURRENT_ART = "40a413d0e403cb36677eeb88e283686a1556339c0eed9c71e1e5f4b86dee35b5"
+# Checksums for the two original distributions in order engine, hook, player.
+LEGACY = {
+    (
+        "8ee19f29202bafc1dbe1b1163a8a8aa2444ddcf089cc750c4a7d7a506661d0f5",
+        "8738dc2d1d5173d6f51fb848023c6dae046f12377e5f3b5f8844bcc515f8fc4c",
+        "1177f04a3263417cbf846715c5da47b449c5f0d8970573e6b99fcdca4697c8fb",
+    ),
+    (
+        "25966df6d10b10a6e611968f37ac5b57584a12e6b05be36e561f24eb66d9ae30",
+        "6e312d39dd9301d75d37033cd6463071306cdbf9e43074ac2f94c59dc623fd81",
+        "e431dea04102d3c87a11fef85285792349bc7b06bc3453e7412485fb628201a1",
+    ),
+}
+MANIFEST = "044d38d0f021f136d60fa55a3dde57635904619ec9c64118d644c94cc67a6eb3"
+SCRIPTS = ("scripts/engine.py", "scripts/hook.py", "scripts/pet.py")
+CONFIGS = ("hooks.json", "sidecars/mira/sidecar.json")
+
+
+def fingerprint(path):
+    return sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def inventory(folder):
+    if folder.is_symlink() or not folder.is_dir():
+        raise RuntimeError("Unexpected plugin location.")
+    files = set()
+    for f in folder.rglob("*"):
+        if f.is_symlink() or getattr(f, "is_junction", lambda: False)():
+            raise RuntimeError("Mira contains a link. Files unchanged.")
+        if f.is_dir() or f.name in (".DS_Store", "Thumbs.db") or "__pycache__" in f.parts:
+            continue
+        if not f.is_file():
+            raise RuntimeError("Unexpected plugin contents. Files unchanged.")
+        files.add(f.relative_to(folder).as_posix())
+    return files
+
+
+def check_target(staged):
+    existing = inventory(TARGET)
+    incoming = inventory(staged)
+    if existing == incoming and all(
+        (TARGET / f).read_bytes() == (staged / f).read_bytes() for f in incoming
     ):
-        raise RuntimeError("Unexpected Mira location. No changes made.")
-    if json.loads((TARGET / "plugin.json").read_text("utf-8")).get("name") != "mira-paw":
-        raise RuntimeError("Different plugin at this location. No changes made.")
-    version = art_digest(current)
-    if version == WHITE_PIN_ART:
-        print("Mira already uses the classic white star pin.")
+        return "same"
+    legacy = {"plugin.json", *SCRIPTS, *CONFIGS}
+    extras = {
+        f
+        for f in existing - legacy
+        if not (f.startswith("assets/states/") and f.endswith(".webp") and f.count("/") == 2)
+    }
+    if (
+        not legacy.issubset(existing)
+        or extras
+        or fingerprint(TARGET / "plugin.json") != MANIFEST
+        or tuple(fingerprint(TARGET / f) for f in SCRIPTS) not in LEGACY
+        or art_digest(TARGET / "assets/states") not in {ORIGINAL_ART, SMALL_PIN_ART, WHITE_PIN_ART}
+        or any(
+            json.loads((staged / f).read_text("utf-8"))
+            != json.loads((TARGET / f).read_text("utf-8"))
+            for f in CONFIGS
+        )
+    ):
+        raise RuntimeError(
+            "Unknown or modified installation. Files unchanged. See README.zh-CN.md."
+        )
+    return "legacy"
+
+
+def switch(staged):
+    if not TARGET.exists() and not TARGET.is_symlink():
+        staged.rename(TARGET)
         return
-    if version not in (ORIGINAL_ART, SMALL_PIN_ART):
-        raise RuntimeError("Unrecognized or customized animations. No changes made.")
-    source = PLUGIN / "assets" / "states"
-    if art_digest(source) != WHITE_PIN_ART:
-        raise RuntimeError("Incomplete update. Extract the entire ZIP first.")
-    tmp = Path(tempfile.mkdtemp(prefix=".mira-art-", dir=assets))
-    staged = tmp / "new"
-    backup = tmp / "old"
+    if check_target(staged) == "same":
+        print("Mira 1.1.0 is already installed.")
+        return
+    # Outside the plugin discovery tree and on the same volume. Keep the backup.
+    backup = Path(tempfile.mkdtemp(prefix=".mira-backup-", dir=ROOT.parent)) / "mira-paw"
+    TARGET.rename(backup)
     try:
-        staged.mkdir()
-        for p in source.glob("*.webp"):
-            shutil.copyfile(p, staged / p.name)
-        for p in current.iterdir():
-            if p.name in (".DS_Store", "Thumbs.db") and p.is_file() and not p.is_symlink():
-                shutil.copy2(p, staged / p.name)
-            elif not (staged / p.name).is_file():
-                raise RuntimeError("Extra files in the animation folder. No changes made.")
-        if art_digest(staged) != WHITE_PIN_ART or art_digest(current) != version:
-            raise RuntimeError("Animation verification failed. No changes made.")
-        current.rename(backup)
-        try:
-            staged.rename(current)
-        except BaseException:
-            backup.rename(current)
-            raise
-    finally:
-        # Leave originals available if the OS also refused the rollback.
-        if not backup.exists() or not staged.exists():
-            shutil.rmtree(tmp, ignore_errors=True)
-    print("Mira animations updated. Restart Antigravity. Your settings are unchanged.")
+        staged.rename(TARGET)
+    except BaseException:
+        if not TARGET.exists():
+            backup.rename(TARGET)
+        raise
+    print("Original plugin backed up at", backup)
 
 
 def prepare_runtime():
@@ -138,6 +179,17 @@ def configure(folder, py):
         for e in EVENTS
     }
     (folder / "hooks.json").write_text(json.dumps({"mira-paw": hooks}, indent=2), encoding="utf-8")
+    panel = {
+        "mcpServers": {
+            "mira": {
+                "command": str(py),
+                "args": ["-B", "-I", "-S", "-u", "${PLUGIN_ROOT}/scripts/panel.py"],
+            }
+        }
+    }
+    (folder / "mcp_config.json").write_text(
+        json.dumps(panel, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     gui = Path(py)
     if WIN and gui.with_name("pythonw.exe").is_file():
         gui = gui.with_name("pythonw.exe")
@@ -156,8 +208,13 @@ def configure(folder, py):
 
 
 def install(py):
-    if TARGET.exists() or TARGET.is_symlink():
-        raise RuntimeError("Plugin already exists. Existing files were not changed.")
+    inventory(PLUGIN)
+    if ROOT.is_symlink() or TARGET.is_symlink():
+        raise RuntimeError("Unexpected linked plugin path.")
+    if (PRIVATE / "display.lock").exists():
+        probe = "from PySide6.QtCore import QLockFile; import sys; l=QLockFile(sys.argv[1]);sys.exit(0 if l.tryLock(0) else 1)"
+        if subprocess.run([str(py), "-I", "-c", probe, str(PRIVATE / "display.lock")]).returncode:
+            raise RuntimeError("Close Mira and Antigravity before upgrading. Files unchanged.")
     ROOT.mkdir(parents=True, exist_ok=True)
     # Stage away from the discovered plugin roots, then rename the directory once.
     with tempfile.TemporaryDirectory(prefix=".mira-stage-", dir=ROOT.parent) as tmp:
@@ -167,20 +224,26 @@ def install(py):
         meta = json.loads((staged / "plugin.json").read_text(encoding="utf-8"))
         if (
             meta["name"] != "mira-paw"
-            or len(list((staged / "assets/states").glob("*.webp"))) != 29
+            or meta["version"] != "1.1.0"
+            or art_digest(staged / "assets/states") != CURRENT_ART
+            or not {
+                "scripts/panel.py",
+                "scripts/panel.html",
+                "scripts/control.py",
+                "scripts/routes.py",
+                "assets/logo.svg",
+                *SCRIPTS,
+            }.issubset(inventory(staged))
         ):
-            raise RuntimeError(
-                "Incomplete plugin. Please extract the whole ZIP before installing."
-            )
+            raise RuntimeError("Incomplete plugin. Please extract the whole ZIP before installing.")
         subprocess.run(
             [str(py), "-B", "-E", "-s", str(staged / "scripts/pet.py"), "--preview", "--check"],
             check=True,
         )
-        if TARGET.exists():
-            raise RuntimeError("Plugin appeared during installation. Stopping.")
-        staged.rename(TARGET)
+        switch(staged)
     print("Installed at", TARGET)
     print("Restart Antigravity App. Open Plugins > Installed and enable Mira if needed.")
+    print("Pin Mira via Plugins > ... > Show in Sidebar, or double-click Open-Mira.")
     print("Start a new conversation to check the events. Drag the pet onto the input box.")
 
 
@@ -192,9 +255,6 @@ def main():
         help="Play sample animations without installing the plugin.",
     )
     args = a.parse_args()
-    if not args.preview and (TARGET.exists() or TARGET.is_symlink()):
-        update_art()
-        return
     py = prepare_runtime()
     if args.preview:
         subprocess.run(

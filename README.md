@@ -1,24 +1,28 @@
-# Mira for Antigravity
+# Mira for Antigravity 1.1.0
 
-[简体中文](README.zh-CN.md) · **[Download v1.0.0 for Windows & macOS](https://github.com/JerryOu10124/antigravity-mira-pet/releases/download/v1.0.0/antigravity-mira-pet-1.0.0.zip)** · [All 29 animations](docs/animations.md) · [Install](#install)
+[简体中文](README.zh-CN.md) · **[Download v1.1.0 for Windows & macOS](https://github.com/JerryOu10124/antigravity-mira-pet/releases/download/v1.1.0/antigravity-mira-pet-1.1.0.zip)** · [53 animations](docs/animations.md) · [Install](#install)
 
-Mira sits above your prompt box with a tiny floating companion. She takes out a laptop when the agent edits code, sets up an easel for image tools and raises her hand when a tool asks you a question. Leave them alone for a while and they fall asleep together.
+Mira is a desktop pet for Google Antigravity. Click **Mira · 猫爪** in the sidebar to call her back. She opens a box when dependencies install, stacks blocks during a build, and brings out a calculator for spreadsheets. Her rainbow companion follows along.
 
 <p align="center">
-  <img src="plugin/assets/states/coding.webp" width="23%" alt="Mira types on her laptop">
+  <img src="plugin/assets/states/install.webp" width="23%" alt="Mira unboxes a package">
   <img src="plugin/assets/states/drawing.webp" width="23%" alt="Mira paints at an easel">
-  <img src="plugin/assets/states/ask.webp" width="23%" alt="Mira raises her hand to ask for input">
+  <img src="plugin/assets/states/build.webp" width="23%" alt="Mira builds a tower">
   <img src="plugin/assets/states/sleep.webp" width="23%" alt="Mira and her companion take a nap">
 </p>
 
 Mira runs as a **transparent, always-on-top desktop window**. Drag her into place once. She remembers her screen position and size, stays visible over other apps and leaves your Antigravity theme alone. If you move the app window, drag her again.
 
+## New in 1.1
+
+Mira now has **53 animations**, including 24 new poses. Fast commands can briefly replay while the model responds. The sidebar shows recent tool activity and lets you try each animation. If the panel is unavailable, the **Open-Mira** launcher still works.
+
 ## Install
 
 You need **Google Antigravity App for desktop** with global plugins, hooks and sidecars enabled. The launcher scripts target Windows and macOS. You also need [64-bit Python](https://www.python.org/downloads/) 3.10–3.14 with `venv`. Python 3.12 is a good default.
 
-1. Download the ZIP above or get it from [Releases](https://github.com/JerryOu10124/antigravity-mira-pet/releases/latest). Extract the **whole** archive. Open the folder containing `setup_pet.py`.
-2. Quit Antigravity completely. Run the installer for your computer under your regular account. The first run downloads PySide6 Essentials and its dependencies from PyPI.
+1. Download the ZIP above or get it from the [v1.1.0 release](https://github.com/JerryOu10124/antigravity-mira-pet/releases/tag/v1.1.0). Extract the entire archive. Open the folder containing `setup_pet.py`.
+2. Close Mira via its right-click menu, then quit Antigravity completely. Run the installer for your computer under your regular account. The first run downloads PySide6 Essentials and its dependencies from PyPI.
 
    | System | Double-click | Or run in this folder |
    | --- | --- | --- |
@@ -32,11 +36,25 @@ The installer creates local launch commands for each computer. Run it on each ma
 
 **Want a preview first?** Add `--preview` to the terminal command above. This sets up the local Python environment and plays sample clips without installing the plugin or listening to agent events. Right-click and choose **退出预览** to quit.
 
+**Upgrade from 1.0**　Run the installer in the extracted folder. It verifies both original distributions, backs up a stock plugin to `~/.gemini/config/.mira-backup-*/mira-paw/` and preserves `~/.mira-paw/position.json`. If custom files are detected, the installer stops. Move the old plugin outside the plugins folder and keep it safe before trying again. To roll back, close both apps, move the new plugin out and return the backup to its original location.
+
+## Open Mira again
+
+- In the left sidebar under **Plugins → ⋯ → Show in Sidebar**, select **Mira · 猫爪**. Click the new item to summon Mira. If its panel is already open, use **显示 Mira**. You can also open the panel from the conversation side panel’s + menu on supported clients.
+- To hide Mira temporarily, choose **隐藏到托盘**. Use her rainbow tray icon to show her again when supported.
+- Copy `Open-Mira.cmd` on Windows or `Open-Mira.command` on macOS to the desktop. After installation, double-click it to start or recall the player. A manually started player can stay open when Antigravity closes. Keep the plugin enabled for live updates.
+
+The panel uses [MCP Apps](https://antigravity.google/docs/mcp-apps/) on compatible Antigravity App 2.34.0+ clients. If the entry is missing, check the `mira` server under **Plugins → Installed → Mira · 猫爪 → MCP**. Restart the server from its ⋯ menu and reopen the sidebar menu. Managed devices may restrict these features.
+
 ## See it work
 
 In a project containing a README, ask the agent to “Use the file reader to open README.md and summarize it in one sentence.” Hover over Mira to check the last event time. A file read can be very short, so the timestamp is a better test than waiting for a particular pose.
 
 The app sends six [hook events](https://antigravity.google/docs/hooks/). [Mira's state engine](plugin/scripts/engine.py) selects one animation for all local sessions. Tool names, file extensions and command patterns help distinguish actions. A model call can look like thinking even while the model is generating a text reply. Writing code in chat alone may never trigger the typing animation. A permission prompt may not trigger the raised hand.
+
+Check **最近动作** in the panel or **最近动作与联动诊断** on the pet. Model calls, tool starts and tool completions are counted separately. Generic actions mean a tool was observed but its specific purpose was unclear. The menu shows up to ten recent tool actions.
+
+Short tool actions can be replayed over a model wait. The replay holds up to three recent actions and labels them **刚刚完成**. A single quick tool can stay visible for about 2.65 seconds into the next model call. Repeated actions coalesce and urgent events can interrupt. During longer model waits you may see a puzzle, notes, a crystal ball or a light bulb. These are alternate waiting poses. The **指令提示** label marks an inferred intent from a recognized leading slash directive when present in the event. Mira adds no slash commands of its own. The [mapper](plugin/scripts/routes.py) chooses one action for a composite shell command. It cannot see unreported events, the internals of generic scripts, standalone terminals or activities on another computer.
 
 [See the animated guide and the signal behind each pose →](docs/animations.md)
 
@@ -46,6 +64,8 @@ Drag with the left mouse button. Right-click for the menu. This edition uses Chi
 
 | Menu item | Action |
 | --- | --- |
+| 最近动作与联动诊断 | Check counts and recent actions |
+| 隐藏到托盘 / 隐藏浮窗 | Hide and keep receiving events |
 | 显示大小 | Choose one of five widths, from 138 to 368 pixels |
 | 试播动作 · 5 秒 | Try a single pose for five seconds. A live event can interrupt it |
 | 恢复自动切换 | Return to automatic switching |
@@ -55,25 +75,27 @@ Drag with the left mouse button. Right-click for the menu. This edition uses Chi
 
 ## What runs locally
 
-- [Setup](setup_pet.py) writes the plugin to `~/.gemini/config/plugins/mira-paw/`. Its own `hooks.json` and `sidecars/mira/sidecar.json` are generated during installation. It leaves global hooks and themes untouched.
-- The [hook](plugin/scripts/hook.py) receives event data from Antigravity, which can include sensitive input. It inspects selected fields in memory. Each temporary event contains a timestamp, event and state names, hashed identifiers and an optional failure flag. It omits raw prompts, output, commands, code and file paths. The hook returns `{}` and never runs the command it sees.
+- [Setup](setup_pet.py) writes the plugin to `~/.gemini/config/plugins/mira-paw/`. Its own `hooks.json`, `mcp_config.json` and `sidecars/mira/sidecar.json` are generated during installation. It leaves global hooks and themes untouched.
+- The [hook](plugin/scripts/hook.py) receives event data from Antigravity, which can include sensitive input. It inspects selected fields in memory, including the leading slash directive if present. Each temporary event contains a timestamp, event and state names, hashed identifiers, an optional action hint or animation index and an optional failure flag. It omits raw prompts, output, commands, code and file paths. The hook returns `{}` and never runs the command it sees.
 - The [player](plugin/scripts/pet.py) consumes and removes events under `~/.mira-paw/events/`. Unread events can remain until a later cleanup. The private Python environment and saved window position also live under `~/.mira-paw/`. Mira has no telemetry, API key or external service at runtime.
+
+- The sidebar server uses local stdio and short-lived requests in `~/.mira-paw/controls/`. Only window controls, status and known previews are accepted. The local activity list contains times, counts and action labels. The player clears stale requests when running.
 
 ## Troubleshooting and removal
 
 | Symptom | Try this |
 | --- | --- |
-| No window | Test `--preview`. If it works, check the desktop plugin and its Automations tab. Toggle the plugin off and on after closing the floating window. |
+| No window | Test `--preview`. If it works, check the desktop plugin and its Automations tab. Use the Open-Mira launcher to recall the window. |
 | Always idle | Start a fresh local session and trigger a real tool. Check the last event time. A managed device may restrict plugins or hooks. |
 | Python not found | Check `py -0p` on Windows or `python3 --version` on macOS. Select a supported version. If the Windows launcher is missing, try `python setup_pet.py` with a supported Python on your PATH. |
 | Download failed | Verify your Python version and access to PyPI. Retry on an approved network. |
-| Already installed | This installer can refresh two earlier stock animation sets. It leaves customized sets alone and does not upgrade existing program files. |
+| Already installed | Close the player and the app before upgrading. See the instructions for customized installs above. |
 
-To remove Mira, disable the plugin and quit Antigravity. Remove only `~/.gemini/config/plugins/mira-paw/` and `~/.mira-paw/` if you also want to discard the runtime and preferences. On Windows, `~` means `%USERPROFILE%`. Keep the parent folders.
+To remove Mira, close the floating window, disable the plugin and quit Antigravity. Remove only `~/.gemini/config/plugins/mira-paw/` and `~/.mira-paw/` if you also want to discard the runtime and preferences. On Windows, `~` means `%USERPROFILE%`. Keep the parent folders. Old backups and desktop launchers can be removed separately.
 
 ## Project notes
 
-Run `python tests/test_mira.py` from this folder for the standard-library tests. The state engine and playback have been checked with simulated events and a headless Qt player. End-to-end testing inside the desktop app on Windows and macOS is still pending. When reporting a problem, include your OS, app and Python versions, and whether preview works. Remove personal paths, keys and conversation content.
+Run `python -m unittest discover -s tests` from this folder for the standard-library tests. The state engine and playback have been checked with simulated events and a headless Qt player. End-to-end testing inside the desktop app on Windows and macOS is still pending. When reporting a problem, include your OS, app and Python versions, and whether preview works. Remove personal paths, keys and conversation content.
 
 **Independent community project.** You are welcome to download, install and run Mira with Antigravity. The character art was made with AI assistance. The floating companion takes its shape from the Antigravity logo. This project is unaffiliated with Google.
 

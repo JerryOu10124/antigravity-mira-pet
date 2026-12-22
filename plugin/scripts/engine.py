@@ -2,10 +2,35 @@
 
 import json
 import time
+from collections import Counter, deque
 
 from hook import EVENT_DIR, EVENTS
 
 LABELS = {
+    "install": "安装依赖 · 拆包",
+    "build": "构建项目 · 搭积木",
+    "download": "下载文件",
+    "upload": "上传文件",
+    "sheets": "处理表格",
+    "slides": "制作或查看演示",
+    "database": "数据库操作",
+    "camera": "截取画面",
+    "audio": "处理音频",
+    "terminal": "操作终端",
+    "clean": "清理文件",
+    "server": "服务与网络",
+    "notes": "整理笔记",
+    "puzzle": "拼图推演",
+    "idea": "灵光一闪",
+    "orb": "推敲思路",
+    "folders": "整理目录",
+    "inspect": "检查与审阅",
+    "archive": "压缩与解压",
+    "map": "地图与路线",
+    "tools": "调整配置",
+    "tea": "喝茶休息",
+    "cloud": "容器与部署",
+    "tablet": "处理图像与设计",
     "idle": "发呆",
     "sleep": "打盹",
     "startup": "会话启动",
@@ -55,6 +80,16 @@ PRIO = {
 }
 
 
+MODEL = ("thinking", "puzzle", "notes", "orb", "idea")
+GROUPS = {
+    "思考和日常": "startup thinking puzzle notes orb idea review idle tea sleep",
+    "开发和终端": "coding run terminal install build tests inspect fix git server tools cloud",
+    "文件和数据": "read writing plan folders clean archive database sheets slides download upload",
+    "浏览和创作": "browse search map camera drawing tablet audio video",
+    "协作和结果": "team schedule ask mcp background other done error limited stopped paused stale",
+}
+
+
 def drain(folder=EVENT_DIR, now=None):
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     if folder.is_symlink():
@@ -73,6 +108,7 @@ def drain(folder=EVENT_DIR, now=None):
                     and now - 600 < e["at"] <= now + 2
                     and all(isinstance(e.get(n), str) for n in ("root", "agent"))
                     and isinstance(e.get("call", ""), str)
+                    and ("hint" not in e or e["hint"] in LABELS)
                 ):
                     out.append(e)
         except (ValueError, OSError, TypeError):
@@ -86,20 +122,57 @@ def drain(folder=EVENT_DIR, now=None):
 
 
 class Engine:
+    """Prioritize live calls. Replay a bounded tail of fast tools over generic model waits."""
+
     def __init__(self, now=None):
         self.created = now if now is not None else time.time()
         self.last = self.created
         self.last_event = 0
         self.calls = {}
         self.phases = {}
+        self.hints = {}
+        self.variants = {}
         self.flashes = {}
         self.closed = {}
         self.stopped = {}
         self.began = {}
-        self.active_since = self.created
-        self.current = "idle"
-        self.until = 0
+        self.recent = deque(maxlen=10)
+        self.pending = deque(maxlen=3)
+        self.counts = Counter()
         self.seen = 0
+        self.current = "idle"
+        self.caption = "当前状态"
+
+    def diagnostics(self):
+        c = self.counts
+        items = [
+            f"模型调用 {c['PreInvocation']} 次",
+            f"工具开始 {c['PreToolUse']} 次 · 结束 {c['PostToolUse']} 次",
+            f"通用动作 {c['generic']} 次",
+        ]
+        if not self.seen:
+            items.append("等待首次事件 · 请打开新会话")
+        elif not c["PreToolUse"] and not c["PostToolUse"]:
+            items.append("尚未收到工具事件")
+        elif not c["PreToolUse"]:
+            items.append("只收到工具结束事件")
+        return items + [
+            time.strftime("%H:%M:%S", time.localtime(t)) + "  " + LABELS[s]
+            for t, s in reversed(self.recent)
+        ]
+
+    def observe(self, at, state):
+        if state in {"other", "mcp", "run"}:
+            self.counts["generic"] += 1
+        self.recent.append((at, state))
+
+    def enqueue(self, who, at, state, orphan):
+        if state == "ask":
+            return
+        if self.pending and self.pending[-1][:2] == (who, state):
+            self.pending[-1][2] = at
+            return
+        self.pending.append([who, state, at, None, orphan])
 
     def feed(self, e):
         r, a, t, k, s = e["root"], e["agent"], e["at"], e["kind"], e["state"]
@@ -109,21 +182,37 @@ class Engine:
         self.seen += 1
         if t < max(self.stopped.get((r, r), 0), self.stopped.get(who, 0)):
             return
+        self.counts[k] += 1
         if k == "Stop":
             if t < self.began.get(who, 0):
                 return
             self.stopped[who] = t
+
+            def here(key):
+                return key[0] == r and (r == a or key[1] == a)
+
             for group in (self.calls, self.phases, self.flashes):
                 for key in list(group):
-                    if key[0] == r and (r == a or key[1] == a) and group[key][0] <= t:
+                    if here(key) and group[key][0] <= t:
                         del group[key]
+                        self.hints.pop(key[:2], None)
+                        self.variants.pop(key[:2], None)
+            # Retain just the last instant action before a normal completion.
+            tail = None
+            for item in list(self.pending):
+                if here(item[0]) and item[2] <= t:
+                    self.pending.remove(item)
+                    if s == "done" and t - item[2] < 0.65:
+                        tail = item
+            if tail:
+                self.pending.append(tail)
             if s == "background":
                 self.phases[who] = (t, s)
             elif a == r or s in {"error", "limited"}:
                 self.flashes[who] = (
                     t,
                     s,
-                    t + ({"error": 7, "limited": 7, "stopped": 3, "paused": 3}.get(s, 3.2)),
+                    t + {"error": 7, "limited": 7, "stopped": 3, "paused": 3}.get(s, 3.2),
                 )
             return
         if k in ("PreInvocation", "SessionStart", "PreToolUse"):
@@ -133,18 +222,36 @@ class Engine:
         if k in ("PreToolUse", "PostToolUse"):
             tool = (r, a, e.get("call", ""))
             if k == "PreToolUse":
-                if t > self.closed.get(tool, 0):
-                    self.calls[tool] = (t, s)
+                if t <= self.closed.get(tool, -1) or tool in self.calls:
+                    return
+                self.calls[tool] = (t, s)
+                self.observe(t, s)
             else:
+                if t <= self.closed.get(tool, -1) or (
+                    tool in self.calls and t < self.calls[tool][0]
+                ):
+                    return
                 self.closed[tool] = t
                 started = self.calls.pop(tool, None)
+                if started:
+                    if s in {"other", "run", "mcp"} or started[1] not in {"other", "run", "mcp"}:
+                        s = started[1]
+                else:
+                    self.observe(t, s)
                 if e.get("failed"):
                     self.flashes[who] = (t, "error", t + 1.55)
-                elif s != "ask" and started and t - started[0] < 0.92:
-                    self.flashes[who] = (t, s, started[0] + 0.92)
+                    self.pending = deque([p for p in self.pending if p[0] != who], maxlen=3)
+                elif not started or t - started[0] < 1.3 or self.current != s:
+                    self.enqueue(who, t, s, not started)
             s = "review"
-        if t >= self.phases.get(who, (0, ""))[0]:
+        if t >= self.phases.get(who, (-1, ""))[0]:
             self.phases[who] = (t, s)
+            self.hints.pop(who, None)
+            self.variants.pop(who, None)
+            if s == "thinking" and type(e.get("variant")) is int:
+                self.variants[who] = e["variant"]
+            if s == "thinking" and e.get("hint") in LABELS:
+                self.hints[who] = e["hint"]
 
     def pick(self, now=None):
         t = time.time() if now is None else now
@@ -158,38 +265,54 @@ class Engine:
             for key, (at, s) in list(group.items()):
                 age = t - at
                 limit = 600 if s in ("review", "startup") else 1800
-                if age > limit + 60:
+                if age > limit + 60 or (s == "startup" and age > 5):
                     del group[key]
-                elif age > limit:
+                    self.hints.pop(key, None)
+                    self.variants.pop(key, None)
+                elif age > limit or (s == "review" and age > 12):
                     stale = True
-                elif s == "startup" and age > 5:
-                    del group[key]
-                elif s == "review" and age > 12:
-                    if not any(o[:2] == key for o in self.calls):
-                        stale = True
                 else:
-                    choices.append((PRIO.get(s, 65), at, s))
+                    priority = PRIO.get(s, 65)
+                    choices.append((priority, at, s, key[:2]))
         for key, (at, s, end) in list(self.flashes.items()):
             if t >= end:
                 del self.flashes[key]
             else:
-                choices.append((PRIO.get(s, 18 if s in ENDS else 64), at, s))
+                choices.append((PRIO.get(s, 18), at, s, key))
         if choices:
-            next_state = max(choices)[2]
-        elif stale:
-            next_state = "stale"
-        elif t - self.last >= 90:
-            next_state = "sleep"
+            priority, at, state, who = max(choices)
         else:
-            next_state = "idle"
-        if next_state != self.current:
-            if (
-                t < self.until
-                and next_state not in ENDS | {"ask", "drawing", "video"}
-                and self.current not in ENDS | {"ask", "idle", "sleep", "stale"}
-            ):
-                return self.current
-            self.active_since = t
-            self.current = next_state
-            self.until = t + (0.12 if next_state in ("review", "thinking") else 0.46)
-        return self.current
+            priority, at, who = 0, t, None
+            age = t - self.last
+            state = "stale" if stale else "sleep" if age >= 90 else "tea" if age >= 38 else "idle"
+        caption = "当前状态"
+        # Never interrupt an ongoing tool, question, error, cancellation or limit.
+        while self.pending:
+            item = self.pending[0]
+            owner, clip, end, start, orphan = item
+            if t - end > 5.5 or (start is None and t - end > (0.95 if orphan else 3.5)):
+                self.pending.popleft()
+                continue
+            if priority > 35 or state == "paused":
+                break
+            showing_model = state == "thinking"
+            duration = 1.18 if len(self.pending) > 1 else (2.65 if showing_model else 1.3)
+            if start is not None and t - start >= duration:
+                self.pending.popleft()
+                continue
+            if start is None:
+                item[3] = t
+            state = clip
+            caption = "刚刚完成" if not showing_model else "刚刚完成 · 模型调用中"
+            break
+        if state == "thinking":
+            age = max(0, t - at)
+            if who in self.hints and age < 4.5:
+                state = self.hints[who]
+                caption = "指令提示 · 模型调用中"
+            else:
+                state = MODEL[(int(age / 3.2) + self.variants.get(who, 0)) % len(MODEL)]
+                caption = "模型调用中"
+        self.current = state
+        self.caption = caption
+        return state
