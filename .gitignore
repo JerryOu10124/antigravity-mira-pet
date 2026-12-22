@@ -1,0 +1,24 @@
+# Local Python files
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+
+# Generated during installation. These can contain local paths.
+plugin/hooks.json
+plugin/sidecars/*/sidecar.json
+.mira-paw/
+.gemini/
+.env
+.env.*
+*.log
+*.zip
+dist/
+build/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
