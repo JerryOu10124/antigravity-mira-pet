@@ -17,39 +17,42 @@ def t(text):
 
 URI = "ui://mira-paw/controls.html"
 MIME = "text/html;profile=mcp-app"
-RESOURCE = {"uri": URI, "name": t("Mira · 猫爪"), "mimeType": MIME}
-TOOLS = [
-    {
-        "name": "mira_open",
-        "title": t("Mira · 猫爪"),
-        "description": "Show the local Mira companion and its control panel.",
-        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
-        "_meta": {
-            "ui": {"resourceUri": URI, "visibility": ["app"]},
-            "com.google.antigravity/ui": {
-                "entrypoints": [
-                    {"type": "global", "title": t("Mira · 猫爪")},
-                    {"type": "aux_pane", "title": t("Mira · 猫爪")},
-                ]
+
+
+def tools():
+    title = t("Mira · 猫爪")
+    return [
+        {
+            "name": "mira_open",
+            "title": title,
+            "description": "Show the local Mira companion and its control panel.",
+            "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+            "_meta": {
+                "ui": {"resourceUri": URI, "visibility": ["app"]},
+                "com.google.antigravity/ui": {
+                    "entrypoints": [
+                        {"type": "global", "title": title},
+                        {"type": "aux_pane", "title": title},
+                    ]
+                },
             },
         },
-    },
-    {
-        "name": "mira_control",
-        "description": "Control only the local Mira window and its animation preview.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "action": {"type": "string", "enum": list(ACTIONS)},
-                "shown": {"type": "string"},
-                "value": {"anyOf": [{"type": "integer"}, {"type": "string"}]},
+        {
+            "name": "mira_control",
+            "description": "Control only the local Mira window and its animation preview.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": list(ACTIONS)},
+                    "shown": {"type": "string"},
+                    "value": {"anyOf": [{"type": "integer"}, {"type": "string"}]},
+                },
+                "required": ["action"],
+                "additionalProperties": False,
             },
-            "required": ["action"],
-            "additionalProperties": False,
+            "_meta": {"ui": {"visibility": ["app"]}},
         },
-        "_meta": {"ui": {"visibility": ["app"]}},
-    },
-]
+    ]
 
 
 def clip(state):
@@ -76,14 +79,14 @@ def dispatch(method, params):
         return {
             "protocolVersion": params.get("protocolVersion", "2025-11-25"),
             "capabilities": {"tools": {}, "resources": {}},
-            "serverInfo": {"name": "mira-paw", "version": "1.2.0", "title": t("Mira · 猫爪")},
+            "serverInfo": {"name": "mira-paw", "version": "1.2.1", "title": t("Mira · 猫爪")},
         }
     if method == "ping":
         return {}
     if method == "tools/list":
-        return {"tools": TOOLS}
+        return {"tools": tools()}
     if method == "resources/list":
-        return {"resources": [RESOURCE]}
+        return {"resources": [{"uri": URI, "name": t("Mira · 猫爪"), "mimeType": MIME}]}
     if method == "resources/templates/list":
         return {"resourceTemplates": []}
     if method == "prompts/list":

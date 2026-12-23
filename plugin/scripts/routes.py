@@ -720,24 +720,38 @@ SHELLS = "run_command run_terminal_command execute_command shell execute_shell e
 READERS = "read read_file read_files read_file_range read_file_contents read_file_lines read_file_chunk view_file read_many_files read_multiple_files view_file_outline read_text_file read_media_file read_notebook view_code view_code_item view_content view_image read_document get_file_contents get_file read_range read_artifact open_file".split()
 WRITERS = "write edit write_file append_file edit_file write_to_file replace_file_content multi_replace_file_content apply_patch edit_notebook create_file create_or_update_file replace_in_file replace_string_in_file patch_file update_file batch_edit str_replace write_text_file notebook_edit multi_edit multiedit insert_content edit_code".split()
 TABLE = {item: state for state, names in ROUTES for item in names.split()}
+MCP_WRAPPERS = {"call_mcp_tool", "use_mcp_tool", "mcp_call_tool"}
 
 
 def classify(name, args, _depth=0, server=""):
+    return tool_action(name, args, _depth, server)[0]
+
+
+def tool_action(name, args, _depth=0, server=""):
+    """Resolve the action and its evidence from the same nested tool."""
     n = canonical(name)
     a = record(args)
-    if n == "call_mcp_tool" or n == "use_mcp_tool" or n == "mcp_call_tool":
+    if n in MCP_WRAPPERS:
         if _depth > 1:
-            return "mcp"
-        return classify(
+            return "mcp", False, "", ""
+        return tool_action(
             field(a, "toolname", "tool", "name"),
             field(a, "arguments", "args", "toolinput", "input", default={}),
             _depth + 1,
-            canonical(field(a, "servername", "server")),
+            canonical(field(a, "servername", "server")) or server,
         )
+    action, specific = _route(n, a, _depth, server)
+    return action, specific, n if _depth else "", server
+
+
+def _route(n, a, _depth, server):
     if n == "generate_image" and a.get("imagepaths"):
-        return "tablet"
+        return "tablet", True
+    if n == "generate_image":
+        return "drawing", False
     if n == "manage_task":
-        return "terminal" if canonical(a.get("action")) == "send_input" else "background"
+        action = canonical(a.get("action"))
+        return ("terminal" if action == "send_input" else "background"), bool(action)
     if n in (
         "list_resources",
         "read_resource",
@@ -745,16 +759,17 @@ def classify(name, args, _depth=0, server=""):
         "read_mcp_resource",
         "list_mcp_resource_templates",
     ):
-        return "mcp"
+        return "mcp", False
     mcp = _depth > 0 or n.startswith("mcp_")
 
     def matches(items):
         return n in items or (mcp and any(n.endswith("_" + item) for item in items))
 
     if matches(SHELLS):
-        return shell(
+        state = shell(
             field(a, "commandline", "command", "cmd", "script", "argv", "code", "input", "commands")
         )
+        return state, state != "run"
     full = "_" + server + "_" + n + "_"
     if n in {
         "read_url_content",
@@ -765,7 +780,7 @@ def classify(name, args, _depth=0, server=""):
         "read_web_page",
         "click_browser_element",
     }:
-        return "browse"
+        return "browse", True
     if n in {
         "read_url_content_chunk",
         "view_content_chunk",
@@ -775,9 +790,9 @@ def classify(name, args, _depth=0, server=""):
         "read_text",
         "read_pdf",
     }:
-        return "read"
+        return "read", True
     if n in {"browser_screenshot", "screenshot_browser", "capture_page", "capture_viewport"}:
-        return "camera"
+        return "camera", True
     if n in {
         "execute_sql_query",
         "run_sql_query",
@@ -785,20 +800,21 @@ def classify(name, args, _depth=0, server=""):
         "list_databases",
         "execute_database_query",
     }:
-        return "database"
+        return "database", True
     if n in {"generate_presentation", "create_slide_deck", "build_ppt", "create_pptx"}:
-        return "slides"
+        return "slides", True
     if n in {"write_to_artifact", "edit_artifact", "update_artifact"}:
-        return file_state(field(a, "path", "artifactpath", "targetfile", "filepath") or "output.md")
+        path = field(a, "path", "artifactpath", "targetfile", "filepath")
+        return file_state(path or "output.md"), isinstance(path, str) and bool(path.strip())
     if n in TABLE and not server:
-        return TABLE[n]
+        return TABLE[n], True
     # A generic read/write on a specialized remote service inherits its context.
     if mcp or n.startswith(("browser_", "playwright_", "github_", "git_")):
         for state, names in ROUTES:
             if state in ("search", "notes", "tools"):
                 continue
             if any("_" + word + "_" in full for word in names.split() if word != "plan"):
-                return state
+                return state, True
     if matches(READERS) or matches(WRITERS):
         p = field(
             a,
@@ -823,12 +839,12 @@ def classify(name, args, _depth=0, server=""):
             )
             if m:
                 p = m[1].strip()
-        return file_state(p, matches(WRITERS))
+        return file_state(p, matches(WRITERS)), isinstance(p, str) and bool(p.strip())
     if n in TABLE:
-        return TABLE[n]
+        return TABLE[n], True
     for state, commands in ROUTES:
         if any("_" + word + "_" in full for word in commands.split()):
-            return state
+            return state, True
     if n.startswith("test_"):
-        return "tests"
-    return "mcp" if mcp or n == "mcp" else "other"
+        return "tests", True
+    return ("mcp" if mcp or n == "mcp" else "other"), False

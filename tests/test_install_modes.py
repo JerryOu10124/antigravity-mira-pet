@@ -35,14 +35,14 @@ class InstallModes(unittest.TestCase):
 
     def test_orphaned_pip_metadata_requires_verified_repair(self):
         with tempfile.TemporaryDirectory() as tmp:
-            folder = Path(tmp)
+            folder = Path(tmp) / "Mira 🐾"
             venv.EnvBuilder(with_pip=True).create(folder)
             py = folder / ("Scripts/python.exe" if setup_pet.WIN else "bin/python3")
             site = next(folder.glob("**/site-packages/pip")).parent
             self.assertTrue(list(site.glob("pip-*.dist-info")))
             (site / "pip").rename(site / "pip-missing")
             setup_pet.ensure_pip(py)
-            subprocess.run([str(py), "-I", "-m", "pip", "--version"], check=True)
+            subprocess.run([str(py), "-I", "-X", "utf8", "-m", "pip", "--version"], check=True)
 
     def test_missing_base_python_preserves_old_environment(self):
         with tempfile.TemporaryDirectory() as tmp:

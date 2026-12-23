@@ -2,13 +2,13 @@
 
 [English guide](../README.md) · [中文安装说明](../README.zh-CN.md)
 
-These are the actual transparent clips the app plays. Open the right-click menu and select **试播动作 · 5 秒** to preview any one of them. Short events can overlap or be skipped. The [classifier](../plugin/scripts/routes.py) and [state engine](../plugin/scripts/engine.py) determine which animation wins.
+These are the actual transparent clips the app plays. Open the right-click menu and select **Preview for 5 seconds** to preview any one of them. Short events can overlap or be skipped. The [classifier](../plugin/scripts/routes.py) and [state engine](../plugin/scripts/engine.py) determine which animation wins.
 
 下方展示的是插件实际播放的透明动画。在桌宠的右键菜单中选「试播动作 · 5 秒」可单独查看。多个事件可能重叠，较短的动作有时会跳过。工具名称和命令特征用于推断当前动作。
 
 ## New in 1.1 · 新增动作
 
-**模型调用中** means waiting for the model. A changing pose alone cannot tell you which task it is completing. **刚刚完成** marks a recent tool replay.
+**Waiting for the model** can cycle through several poses. The pose alone does not identify the task. **Just finished** marks a recent tool replay.
 
 「模型调用中」的几种姿势只表示等待模型返回。「刚刚完成」指短命令回放。指令提示、工具调用和模型等待的区别见[中文说明](../README.zh-CN.md)。
 

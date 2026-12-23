@@ -93,9 +93,18 @@ def control(action, value=None):
     reply = path.with_suffix(".reply")
     publish(path, request)
     try:
-        for i in range(110):
-            if reply.is_file() and not reply.is_symlink() and reply.stat().st_size < 16384:
-                return json.loads(reply.read_bytes())
+        attempts = 110
+        for i in range(attempts):
+            try:
+                if reply.is_file() and not reply.is_symlink() and reply.stat().st_size < 16384:
+                    return json.loads(reply.read_bytes())
+            except PermissionError:
+                # A Windows sharing lock can outlive the rename. Wait within the
+                # same timeout, without resending the action or starting Mira.
+                if i == attempts - 1:
+                    raise
+                time.sleep(0.05)
+                continue
             if i == 11:
                 if action not in ("show", "home", "preview"):
                     if action == "language":

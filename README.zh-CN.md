@@ -1,4 +1,4 @@
-# Mira 1.2.0 · Antigravity 猫爪桌宠
+# Mira 1.2.1 · Antigravity 猫爪桌宠
 
 [English](README.md) · **[一键安装](#一条命令安装并打开)** · [重新打开](#以后怎么打开) · [53 种动作图鉴](docs/animations.md) · [安装和升级](#安装)
 
@@ -16,6 +16,8 @@ Mira 是一个**透明置顶浮窗**，保留你原有的主题。把她拖到�
 ## 1.2 新功能
 
 右键点击 Mira，选择 **Language / 语言 → English**，也可以在侧栏顶部切换语言。默认中文，重启后保留上次选择。
+
+在 1.2.1 中，点击「重新连接」只检查连接，已隐藏的浮窗会保持隐藏。事件乱序到达时，Mira 会同步修正动画、最近动作和计数。只要时间戳能区分前后两轮，取消后的旧结果就不会打断新任务。
 
 ## 1.1 新功能
 
@@ -47,7 +49,7 @@ Antigravity 可能会请你批准安装命令。部分终端在命令结束时�
 
 请使用支持全局插件、Hooks 和 Sidecars 的 **Google Antigravity 桌面 App**。安装脚本适用于 Windows 和 macOS。电脑需要 [64 位 Python](https://www.python.org/downloads/) 3.10 至 3.14 和 `venv`，建议选 Python 3.12。
 
-1. [下载 v1.2.0 安装包（Windows 和 macOS）](https://github.com/JerryOu10124/antigravity-mira-pet/releases/download/v1.2.0/antigravity-mira-pet-1.2.0.zip)，或前往[版本发布页](https://github.com/JerryOu10124/antigravity-mira-pet/releases/tag/v1.2.0)下载安装包。完整解压后，打开能看到 `setup_pet.py` 的那层文件夹。
+1. [下载 v1.2.1 安装包（Windows 和 macOS）](https://github.com/JerryOu10124/antigravity-mira-pet/releases/download/v1.2.1/antigravity-mira-pet-1.2.1.zip)，或前往[版本发布页](https://github.com/JerryOu10124/antigravity-mira-pet/releases/tag/v1.2.1)下载安装包。完整解压后，打开能看到 `setup_pet.py` 的那层文件夹。
 2. 若桌宠正在运行，右键 Mira 选择「关闭本次浮窗」，完全退出 Antigravity，用当前账户运行对应的安装程序。首次安装会从 PyPI 下载 PySide6 Essentials 和所需组件。
 
    | 系统 | 双击运行 | 也可在当前目录打开终端执行 |
@@ -62,11 +64,11 @@ Antigravity 可能会请你批准安装命令。部分终端在命令结束时�
 
 **想先看看动作？** 在上表的终端命令后加 ` --preview`。例如 Windows 运行 `py -3.12 setup_pet.py --preview`。预览会准备独立 Python 环境、循环演示常用动作，不安装插件，也不接收 Agent 事件。右键选择「退出预览」即可关闭。
 
-**从旧版升级**　可以直接运行上面的安装程序。安装器会识别原装的 Mira-Pet 和公开的 1.0.0、1.1.0 版本，验证程序文件、动画和本地配置，备份旧目录到 `~/.gemini/config/.mira-backup-*/mira-paw/`，再整体更新。原来的位置和大小保存在 `~/.mira-paw/position.json`。若提示装过自定义版，先退出程序，把原插件目录完整移到插件目录之外留存，再安装。回退时退出两端，把当前 Mira 文件夹移出插件目录，再把备份中的 `mira-paw` 文件夹放回原处。
+**从旧版升级**　可以直接运行上面的安装程序。安装器会识别原装的 Mira-Pet 和公开的 1.0.0、1.1.0、1.2.0 版本，验证程序文件、动画和本地配置，备份旧目录到 `~/.gemini/config/.mira-backup-*/mira-paw/`，再整体更新。原来的位置和大小保存在 `~/.mira-paw/position.json`。若提示装过自定义版，先退出程序，把原插件目录完整移到插件目录之外留存，再安装。回退时退出两端，把当前 Mira 文件夹移出插件目录，再把备份中的 `mira-paw` 文件夹放回原处。
 
 ## 以后怎么打开
 
-- **侧栏**　进入左侧 **Plugins → ⋯ → Show in Sidebar**，勾选一次 **Mira · 猫爪**。之后点击左侧 Mira 入口即可唤回浮窗。面板已打开时，直接点「显示 Mira」。支持的版本也可从对话右侧的加号打开面板。
+- **侧栏**　进入左侧 **Plugins → ⋯ → Show in Sidebar**，勾选一次 **Mira · 猫爪**（英文界面可能显示 **Mira · Paw**）。之后点击左侧 Mira 入口即可唤回浮窗。面板已打开时，直接点「显示 Mira」。支持的版本也可从对话右侧的加号打开面板。
 - **系统托盘**　临时让开屏幕时，右键桌宠选择「隐藏到托盘」。Windows 通知区域或 macOS 菜单栏支持托盘时，用彩色小伙伴图标重新显示。系统可能将图标收进折叠菜单。
 - **桌面**　把 Windows 的 `Open-Mira.cmd` 或 macOS 的 `Open-Mira.command` 单独复制到桌面。即使没有侧栏入口，也能双击启动，无需重复安装。退出 Antigravity 后，单独启动的浮窗可继续运行。插件禁用时只能显示浮窗，启用后才能接收联动事件。
 - **找回位置**　如果 Mira 跑到了其他屏幕，点击侧栏面板的「找回位置」即可移回当前屏幕。
@@ -112,8 +114,14 @@ Mira 接收六类 [Hooks 事件](https://antigravity.google/docs/hooks/)，再�
 
 ## 本地数据与隐私
 
+Mira 在内存中保留最近 10 分钟的脱敏事件，按发生时间补入迟到的通知。累计计数、识别已有任务和重复回复所需的信息会跨过这段时间继续保留。退出 Mira 后，这些内存记录随之清除。
+
+多个工具并行运行且缺少调用编号和步骤号时，Mira 优先根据工具和动作配对。信息不足时，优先匹配最早开始的同名任务。时间戳和其他可用信息完全相同时，无法还原真实先后顺序。
+
+从 1.2.0 升级时，旧队列里的工具名、带步骤号的工具名和调用编号可能对应同一个标识。Mira 会先核对动作，再决定是否合并。取消后收到的旧结果如果也可能是匿名调用，只有新版随后给出相符的调用编号和动作、且没有新的开始通知时，Mira 才会过滤这次重发。新的匿名结果仍会单独计数。旧记录中的信息完全相同时，仍可能无法区分不同调用。
+
 - [安装器](setup_pet.py) 在 `~/.gemini/config/plugins/mira-paw/` 中生成插件专属的 `hooks.json`、`mcp_config.json` 和 `sidecars/mira/sidecar.json`，不改动现有全局钩子或主题。
-- [事件处理程序](plugin/scripts/hook.py) 会接收 Antigravity 传入的数据，其中可能含有敏感内容。程序在内存中检查工具信息和输入开头的斜杠指令，临时文件只保存时间、事件类型、状态代号、散列后的标识符、动画序号、指令对应的动作代号和可选的失败标记。不会将提示词、回复、代码、原始命令或文件路径写入事件文件。程序只返回 `{}`，不会执行读到的命令。
+- [事件处理程序](plugin/scripts/hook.py) 会接收 Antigravity 传入的数据，其中可能含有敏感内容。程序在内存中检查工具信息和输入开头的斜杠指令。临时文件保存时间、事件类型、状态代号和散列后的标识符，按需记录模型调用序号、初始步骤数的散列值、指令对应的动作代号，以及失败、缺少调用编号或动作分类不确定的标记。不会将提示词、回复、代码、原始命令或文件路径写入事件文件。程序只返回 `{}`，不会执行读到的命令。
 - [浮窗](plugin/scripts/pet.py) 读取 `~/.mira-paw/events/` 下的临时事件后将其删除，未读事件可能保留到后续清理。独立 Python 环境、语言偏好、浮窗大小和位置也保存在 `~/.mira-paw/`。桌宠运行期间不上传数据，不需要 API Key。
 
 - 侧栏使用本机标准输入输出和 `~/.mira-paw/controls/` 下的短时控制文件，只接受显示、隐藏、移回屏幕、尺寸、语言切换、暂停、恢复、试播、恢复自动切换和查询状态。侧栏请求不接受脚本或任意路径。诊断只显示动作、时间与计数。已经处理的消息会被移除，意外中断的消息在桌宠继续运行时清除。
@@ -132,7 +140,7 @@ Mira 接收六类 [Hooks 事件](https://antigravity.google/docs/hooks/)，再�
 
 ## 测试与反馈
 
-在项目根目录运行 `python -m unittest discover -s tests` 可检查状态判断与安装配置，无需安装 Qt。已使用模拟事件和无显示器的 Qt 环境验证状态切换和动画播放。Windows、macOS 上的 Antigravity 客户端实机联动仍待验证。反馈时请注明操作系统、App 版本、Python 版本和预览是否正常。请隐去个人路径、密钥和对话内容。
+在项目根目录运行 `python -m unittest discover -s tests` 可检查状态判断与安装配置，无需安装 Qt。安装 PySide6 后可同时检查浮窗显示。已安装 Playwright 和 Chrome 时，设置环境变量 `MIRA_BROWSER_CHANNEL=chrome` 可加测侧栏断线重连。测试使用模拟事件，不会发起 Antigravity 对话。反馈时请注明操作系统、App 版本、Python 版本和预览是否正常。请隐去个人路径、密钥和对话内容。
 
 这是独立社区项目，欢迎下载、安装并在 Antigravity 中使用。角色美术由 AI 辅助制作，漂浮小伙伴的造型参考了 Antigravity 标志。项目与 Google 无隶属关系。
 

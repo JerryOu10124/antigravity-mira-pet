@@ -10,7 +10,7 @@ from pathlib import Path
 
 # Hooks run with -I -S. Resolve the bundled mapper independent of the host cwd.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from routes import canonical, classify, field, intent, record
+from routes import canonical, classify, field, intent, record, tool_action
 
 EVENTS = ("SessionStart", "PreInvocation", "PostInvocation", "PreToolUse", "PostToolUse", "Stop")
 BASE = Path.home() / ".mira-paw"
@@ -29,7 +29,7 @@ def simplify(data, now=None):
         return None
     conv = field(data, "conversationid", "sessionid", "rootconversationid", default="local")
     root = field(data, "rootconversationid", default=conv)
-    msg = dict(at=time.time() if now is None else now, kind=kind, root=key(root), agent=key(conv))
+    msg = dict(v=2, at=time.time() if now is None else now, kind=kind, root=key(root), agent=key(conv))
     if kind in ("PreToolUse", "PostToolUse"):
         call = record(field(data, "toolcall", "tool", "functioncall"))
         fn = record(call.get("function"))
@@ -48,8 +48,25 @@ def simplify(data, now=None):
         uid = field(
             call, "id", "toolcallid", "tooluseid", default=field(data, "toolcallid", "tooluseid")
         )
+        step = field(data, "stepidx")
+        # Keep the 1.2.0 key readable in both upgrade directions. A separate
+        # step key disambiguates e.g. "tool1" + 2 from "tool" + 12.
         msg["call"] = key(uid if uid != "" else canonical(name) + str(data.get("stepidx", "")))
-        msg["state"] = classify(name, args)
+        msg["state"], specific, target, server = tool_action(name, args)
+        if not specific and (uid != "" or step != ""):
+            # The action may be a default, e.g. a write with no file path.
+            msg["partial"] = True
+        if uid == "":
+            if step == "":
+                msg["anonymous"] = "action" if specific else "name"
+                if data.get("stepidx", "") is None:
+                    msg["group"] = key(canonical(name))
+                if target:
+                    msg["target"] = key(target)
+                if server:
+                    msg["server"] = key(server)
+            else:
+                msg["step"] = key((canonical(name), step))
         if kind == "PostToolUse" and (
             data.get("error") or data.get("iserror") is True or call.get("error")
         ):
@@ -75,10 +92,14 @@ def simplify(data, now=None):
             "PreInvocation": "thinking",
             "PostInvocation": "review",
         }[kind]
-    if kind == "PreInvocation":
+    if kind in ("PreInvocation", "PostInvocation"):
         turn = data.get("invocationnum")
-        if type(turn) is int and turn > 0:
-            msg["variant"] = turn % 5
+        steps = data.get("initialnumsteps")
+        if type(turn) is int and turn >= 0:
+            msg["invocation"] = turn
+        if type(steps) is int and steps >= 0:
+            msg["initial"] = key(steps)
+    if kind == "PreInvocation":
         hint = intent(data.get("lastuserinput"))
         if hint:
             msg["hint"] = hint

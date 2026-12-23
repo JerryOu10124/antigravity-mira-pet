@@ -1,6 +1,6 @@
 {
   "name": "antigravity-mira-pet",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Install and open Mira for Antigravity on Windows and macOS",
   "repository": "github:JerryOu10124/antigravity-mira-pet",
   "bin": { "antigravity-mira-pet": "install.cjs" },

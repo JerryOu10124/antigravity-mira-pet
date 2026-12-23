@@ -1,4 +1,4 @@
-# Mira for Antigravity 1.2.0
+# Mira for Antigravity 1.2.1
 
 [简体中文](README.zh-CN.md) · **[One-command install](#install-and-open-with-one-command)** · [Open Mira again](#open-mira-again) · [53 animations](docs/animations.md) · [Install](#install)
 
@@ -16,6 +16,8 @@ Mira runs as a **transparent, always-on-top desktop window**. Drag her into plac
 ## New in 1.2
 
 Right-click Mira and choose **Language / 语言 → English**, or select **English** in the sidebar. Mira starts in Chinese and remembers your choice.
+
+In 1.2.1, **Reconnect** checks the connection without showing a hidden window. When events arrive out of order, Mira corrects the animation, recent activity and counters together. Late results from a canceled turn no longer interrupt a new one when the timestamps distinguish the two.
 
 ## New in 1.1
 
@@ -49,7 +51,7 @@ The installer saves a reusable Open-Mira launcher in `~/.mira-paw/`. Append `--n
 
 You need **Google Antigravity App for desktop** with global plugins, hooks and sidecars enabled. The launcher scripts target Windows and macOS. You also need [64-bit Python](https://www.python.org/downloads/) 3.10–3.14 with `venv`. Python 3.12 is a good default.
 
-1. [Download the v1.2.0 ZIP for Windows and macOS](https://github.com/JerryOu10124/antigravity-mira-pet/releases/download/v1.2.0/antigravity-mira-pet-1.2.0.zip) or get it from the [v1.2.0 release](https://github.com/JerryOu10124/antigravity-mira-pet/releases/tag/v1.2.0). Extract the entire archive. Open the folder containing `setup_pet.py`.
+1. [Download the v1.2.1 ZIP for Windows and macOS](https://github.com/JerryOu10124/antigravity-mira-pet/releases/download/v1.2.1/antigravity-mira-pet-1.2.1.zip) or get it from the [v1.2.1 release](https://github.com/JerryOu10124/antigravity-mira-pet/releases/tag/v1.2.1). Extract the entire archive. Open the folder containing `setup_pet.py`.
 2. If Mira is running, right-click her and choose **Quit Mira**, then quit Antigravity completely. Run the installer for your computer under your regular account. The first run downloads PySide6 Essentials and its dependencies from PyPI.
 
    | System | Double-click | Or run in this folder |
@@ -64,11 +66,11 @@ The installer creates local launch commands for each computer. Run it on each ma
 
 **Want a preview first?** Add `--preview` to the terminal command above. This sets up the local Python environment and plays sample clips without installing the plugin or listening to agent events. Right-click and choose **Exit preview** to quit.
 
-**Upgrade from 1.0 or 1.1**　Run the installer in the extracted folder. It verifies the installed files, backs up a stock plugin to `~/.gemini/config/.mira-backup-*/mira-paw/` and keeps your window size and position in `~/.mira-paw/position.json`. If custom files are detected, the installer stops. Move the old plugin outside the plugins folder and keep it safe before trying again. To roll back, close both apps, move the new plugin out and return the backup to its original location.
+**Upgrade from 1.0, 1.1 or 1.2.0**　Run the installer in the extracted folder. It verifies the installed files, backs up a stock plugin to `~/.gemini/config/.mira-backup-*/mira-paw/` and keeps your window size and position in `~/.mira-paw/position.json`. If custom files are detected, the installer stops. Move the old plugin outside the plugins folder and keep it safe before trying again. To roll back, close both apps, move the new plugin out and return the backup to its original location.
 
 ## Open Mira again
 
-- **Sidebar** — Under **Plugins → ⋯ → Show in Sidebar**, select **Mira · 猫爪** once. Click Mira in the sidebar to reopen her, or choose **Show Mira** if the panel is already open. On supported clients, the conversation panel’s **+** menu also opens the controls.
+- **Sidebar** — Under **Plugins → ⋯ → Show in Sidebar**, select **Mira · 猫爪** (or **Mira · Paw**) once. Click Mira in the sidebar to reopen her, or choose **Show Mira** if the panel is already open. On supported clients, the conversation panel’s **+** menu also opens the controls.
 - **System tray** — Right-click Mira and choose **Hide in tray**. Click the rainbow tray icon to show her again.
 - **Desktop shortcut** — Copy `Open-Mira.cmd` (Windows) or `Open-Mira.command` (macOS) to your desktop. Double-click it to reopen Mira without reinstalling, even without a sidebar. The window can stay open after Antigravity closes. Keep the plugin enabled to receive agent events.
 - **Wrong screen** — Click **Recenter** in the panel to bring Mira back to the current display.
@@ -110,8 +112,14 @@ Drag with the left mouse button. Right-click for the menu.
 
 ## What runs locally
 
+Mira keeps the last ten minutes of sanitized events in memory to put late arrivals back in order. It keeps running totals and the information needed to recognize existing tasks and duplicate replies across that interval. This history ends when you quit Mira.
+
+For parallel calls without IDs or step numbers, Mira uses the tool and action when available. If the details are missing, it matches the earliest compatible start. Calls with identical timestamps and no distinguishing details have no recoverable order.
+
+When upgrading from 1.2.0, a queued event can use the same identifier for a tool name, a numbered step or a call ID. Mira checks the action before combining those events. If a canceled result could be anonymous, Mira filters a later repeat when the new event supplies the matching call ID and action without a new start. Anonymous results remain independent. Older events with identical details can still be indistinguishable.
+
 - [Setup](setup_pet.py) writes the plugin to `~/.gemini/config/plugins/mira-paw/`. Its own `hooks.json`, `mcp_config.json` and `sidecars/mira/sidecar.json` are generated during installation. It leaves global hooks and themes untouched.
-- The [hook](plugin/scripts/hook.py) receives event data from Antigravity, which can include sensitive input. It inspects selected fields in memory, including the leading slash directive if present. Each temporary event contains a timestamp, event and state names, hashed identifiers, an optional action hint or animation index and an optional failure flag. It omits raw prompts, output, commands, code and file paths. The hook returns `{}` and never runs the command it sees.
+- The [hook](plugin/scripts/hook.py) receives event data from Antigravity, which can include sensitive input. It inspects selected fields in memory, including the leading slash directive if present. Temporary events contain a timestamp, event and state names, and hashed identifiers. They may also include a model invocation number, a hash of the initial step count, an action hint, and flags indicating failure, a missing call ID or an uncertain action classification. They omit raw prompts, output, commands, code and file paths. The hook returns `{}` and never runs the command it sees.
 - The [player](plugin/scripts/pet.py) consumes and removes events under `~/.mira-paw/events/`. Unread events can remain until a later cleanup. The private Python environment and saved language, window size and position also live under `~/.mira-paw/`. Mira has no telemetry, API key or external service at runtime.
 
 - The sidebar server uses local stdio and short-lived requests in `~/.mira-paw/controls/`. Only window controls, language changes, status and known previews are accepted. The local activity list contains times, counts and action labels. The player clears stale requests when running.
@@ -130,7 +138,7 @@ To remove Mira, close the floating window, disable the plugin and quit Antigravi
 
 ## Project notes
 
-Run `python -m unittest discover -s tests` from this folder for the standard-library tests. The state engine and playback have been checked with simulated events and a headless Qt player. End-to-end testing inside the desktop app on Windows and macOS is still pending. When reporting a problem, include your OS, app and Python versions, and whether preview works. Remove personal paths, keys and conversation content.
+Run `python -m unittest discover -s tests` from this folder for the standard-library tests. Run with PySide6 to include display tests. With Playwright and Chrome installed, set `MIRA_BROWSER_CHANNEL=chrome` to include sidebar reconnection. These tests simulate host events. They do not start an Antigravity conversation. When reporting a problem, include your OS, app and Python versions, and whether preview works. Remove personal paths, keys and conversation content.
 
 **Independent community project.** You are welcome to download, install and run Mira with Antigravity. The character art was made with AI assistance. The floating companion takes its shape from the Antigravity logo. This project is unaffiliated with Google.
 

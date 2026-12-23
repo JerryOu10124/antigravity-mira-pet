@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import venv
 from hashlib import sha256
 from pathlib import Path
@@ -36,13 +37,27 @@ def art_digest(folder):
 
 CURRENT_ART = "40a413d0e403cb36677eeb88e283686a1556339c0eed9c71e1e5f4b86dee35b5"
 V110_PLAYER = "08a6308b2898c0e22a983569687255596171bae725dfdd4627a9553f49c72d2b"
-STOCK_UI = {
+STOCK_HOOK = "057f671944b2d53f3e93cbfdef53ebe94a142a935e91a8345974fcc14993ecb2"
+STOCK_ROUTES = "f856f81f345d48c67210e2885403dc482b87895dcb9402f620caf89b2feec35e"
+V110_UI = {
+    "scripts/hook.py": STOCK_HOOK,
+    "scripts/routes.py": STOCK_ROUTES,
     "plugin.json": "a8ce0e1a04be6b4a54a104ccbc278dc38577f1e9c9c947a9362bb6f0f3274212",
     "scripts/pet.py": "0df7c1140b92dd0beeb7285f32638b44b22c5d5c98f316913d90f90418eebf0e",
     "scripts/control.py": "b100c6d5a6d78aac877e8d533ced518cc96f73221cdc7da6298117027ea15315",
     "scripts/panel.py": "03d21acbdce1ea3d0a671745c42a1afd74855797a693b416b5f3876d3b5e3d20",
     "scripts/panel.html": "e45688b6c30e0fc3440116c8c76a95a4dbda067a693f13d48dd44f81293d3f55",
     "scripts/engine.py": "c97c32baa0034a04e2c823741f19ec5f2bca3bd309c40a3e7f9faba524f74603",
+}
+V120_UI = {
+    "scripts/hook.py": STOCK_HOOK,
+    "scripts/routes.py": STOCK_ROUTES,
+    "plugin.json": "8509835699e756ff73a2c463a3fe796134cdd1abf0ff22139805a7fda561d9dd",
+    "scripts/pet.py": "1c907c684bae8dfd369fe7e88749646913880ddec36ae1c992689aa04f20a3eb",
+    "scripts/control.py": "db681d46b61febfd20a7bdfe07acfbd534b4cda8c3e349b5358e0cafcd2ac2f9",
+    "scripts/panel.py": "aa5d477a24964aeb62a99479a662287748d04b68598ee87a1c95808e030b57dd",
+    "scripts/panel.html": "b4f045b1bcf5abbf303f1c3ad19410d8e390d89bc54109a40b12a0dffc27b693",
+    "scripts/engine.py": "b6d0aaf27bf68224014c91693929c3c02b8fced8ec2a9ba9de44b08a4404ff33",
 }
 # Checksums for the two original distributions in order engine, hook, player.
 LEGACY = {
@@ -88,21 +103,20 @@ def check_target(staged):
         changed = {
             f for f in incoming if (TARGET / f).read_bytes() != (staged / f).read_bytes()
         }
-        # These two text files can have different Git line endings on Windows.
-        for f in changed & {"assets/logo.svg", "scripts/panel.html"}:
-            if fingerprint(TARGET / f) == fingerprint(staged / f):
-                changed.remove(f)
+        # Git checkouts and archives can differ only in text line endings.
+        changed = {
+            f for f in changed
+            if not f.endswith((".svg", ".html", ".py", ".json"))
+            or fingerprint(TARGET / f) != fingerprint(staged / f)
+        }
         if not changed:
             return "same"
-        # Upgrade unmodified Chinese-only builds, including the high-DPI fix.
-        if changed == STOCK_UI.keys() and all(
-            fingerprint(TARGET / name) in ({digest, V110_PLAYER} if name == "scripts/pet.py" else {digest})
-            for name, digest in STOCK_UI.items()
-        ):
-            return "legacy"
-        # Only the stock 1.1.0 player may be replaced by the high-DPI fix.
-        if changed == {"scripts/pet.py"} and fingerprint(TARGET / "scripts/pet.py") == V110_PLAYER:
-            return "legacy"
+        # Verify one complete stock build, never a mix of versions.
+        for stock in (V120_UI, V110_UI, {**V110_UI, "scripts/pet.py": V110_PLAYER}):
+            if changed <= stock.keys() <= existing and all(
+                fingerprint(TARGET / name) == digest for name, digest in stock.items()
+            ):
+                return "legacy"
     legacy = {"plugin.json", *SCRIPTS, *CONFIGS}
     extras = {
         f
@@ -127,42 +141,63 @@ def check_target(staged):
     return "legacy"
 
 
+def _place_plugin(source):
+    # Windows can briefly hold a newly scanned folder open. Retry both the
+    # switch and rollback, but never replace a new occupant of the target.
+    for delay in (0.05, 0.15, 0.3, 0):
+        try:
+            source.rename(TARGET)
+            return
+        except PermissionError as exc:
+            if not WIN or getattr(exc, "winerror", None) not in (5, 32) or not delay:
+                raise
+            if TARGET.exists() or TARGET.is_symlink():
+                raise
+            time.sleep(delay)
+
+
 def switch(staged):
     if not TARGET.exists() and not TARGET.is_symlink():
-        staged.rename(TARGET)
+        _place_plugin(staged)
         return
     if check_target(staged) == "same":
-        print("Mira 1.2.0 is already installed.")
+        print("Mira 1.2.1 is already installed.")
         return
     # Outside the plugin discovery tree and on the same volume. Keep the backup.
     backup = Path(tempfile.mkdtemp(prefix=".mira-backup-", dir=ROOT.parent)) / "mira-paw"
     TARGET.rename(backup)
     try:
-        staged.rename(TARGET)
+        _place_plugin(staged)
     except BaseException:
         if not TARGET.exists():
-            backup.rename(TARGET)
+            _place_plugin(backup)
         raise
     print("Original plugin backed up at", backup)
 
 
 def ensure_pip(py):
-    probe = [str(py), "-I", "-m", "pip", "--version"]
+    # pip --version prints the full installation path, even when redirected.
+    python = [str(py), "-I", "-X", "utf8"]
+    probe = [*python, "-m", "pip", "--version"]
     quiet = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if subprocess.run(probe, **quiet).returncode == 0:
         return
-    subprocess.run([str(py), "-I", "-m", "ensurepip", "--upgrade"], check=True)
-    if subprocess.run(probe, **quiet).returncode:
-        # Orphaned dist-info can make ensurepip report success with no pip module.
-        repair = """
+    # With orphaned metadata, ensurepip treats the broken copy as installed.
+    # Its nested pip process can also fail to print a non-ANSI Windows path.
+    metadata = "Lib/site-packages/pip-*.dist-info" if WIN else "lib/python*/site-packages/pip-*.dist-info"
+    if not any(py.parent.parent.glob(metadata)):
+        subprocess.run([*python, "-m", "ensurepip", "--upgrade"], check=True)
+        if subprocess.run(probe, **quiet).returncode == 0:
+            return
+    repair = """
 import ensurepip, pathlib, runpy, sys
 wheel = next((pathlib.Path(ensurepip.__file__).parent / '_bundled').glob('pip-*.whl'))
 sys.path.insert(0, str(wheel))
 sys.argv = ['pip', '--isolated', 'install', '--no-index', '--no-deps', '--ignore-installed', str(wheel)]
 runpy.run_module('pip', run_name='__main__', alter_sys=True)
 """
-        subprocess.run([str(py), "-I", "-c", repair], check=True)
-        subprocess.run(probe, check=True)
+    subprocess.run([*python, "-c", repair], check=True)
+    subprocess.run(probe, check=True)
 
 
 def prepare_runtime():
@@ -211,6 +246,8 @@ def prepare_runtime():
             [
                 str(py),
                 "-I",
+                "-X",
+                "utf8",
                 "-m",
                 "pip",
                 "install",
@@ -284,7 +321,7 @@ def install(py):
         meta = json.loads((staged / "plugin.json").read_text(encoding="utf-8"))
         if (
             meta["name"] != "mira-paw"
-            or meta["version"] != "1.2.0"
+            or meta["version"] != "1.2.1"
             or art_digest(staged / "assets/states") != CURRENT_ART
             or not {
                 "scripts/panel.py",
@@ -340,6 +377,8 @@ def main():
 
 
 if __name__ == "__main__":
+    if WIN and not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8")
     try:
         main()
     except Exception as e:

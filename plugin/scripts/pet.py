@@ -151,13 +151,13 @@ class Mira(QWidget):
             "paused": self.paused,
             "width": self.user_width,
             "state": self.state if self.isVisible() else self.engine.current,
-            "caption": self.status_label()
-            if self.isVisible()
-            else self.t("已隐藏") + " · " + self.t(LABELS[self.engine.current]),
+            "caption": self.status_label(),
             "recent": self.engine.diagnostics(self.language),
         }
 
     def status_label(self):
+        if self.isHidden() and not self.showcase:
+            return self.t("已隐藏") + " · " + self.t(LABELS[self.engine.current])
         title = self.t("动作预览") if self.showcase or self.custom else self.t(self.engine.caption)
         if self.state == "thinking":
             return self.t(LABELS[self.state])
@@ -224,18 +224,18 @@ class Mira(QWidget):
         if self.showcase:
             target = DEMO[int((t - self.engine.created) / 3.2) % len(DEMO)]
         else:
-            for msg in drain(now=t):
-                self.engine.feed(msg)
+            batch = drain(now=t)
+            if batch:
+                self.engine.feed_many(batch)
                 self.custom = None
             target = self.engine.pick(t)
         if self.custom and t < self.end:
             target = self.custom
         else:
             self.custom = None
-        if self.isHidden() and self.movie_now and target != self.state:
-            self.movie_now.setPaused(True)
-            return
-        self.play(target)
+        # Hidden windows still need fresh status text, but no new movie.
+        if not self.isHidden() or not self.movie_now:
+            self.play(target)
         if self.movie_now:
             if self.paused or self.isHidden():
                 if self.movie_now.state() == QMovie.MovieState.Running:

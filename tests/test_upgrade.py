@@ -349,6 +349,79 @@ class RouteTests(unittest.TestCase):
 
 
 class Replay(unittest.TestCase):
+    def test_duplicate_notifications_do_not_inflate_activity(self):
+        m = Engine(0)
+        for kind, at in (("PreInvocation", 1), ("PreToolUse", 2), ("PostToolUse", 3)):
+            item = event(kind, at, name="read_file")
+            m.feed(item)
+            m.feed(item)
+            self.assertEqual(m.counts[kind], 1)
+        self.assertEqual(len(m.recent), 1)
+        m.feed(event("PostToolUse", 3.2, name="read_file"))
+        self.assertEqual(m.counts["PostToolUse"], 1)
+        m.feed(event("PreToolUse", 4, name="read_file"))
+        m.feed(event("PostToolUse", 5, name="read_file"))
+        self.assertEqual(m.counts["PostToolUse"], 2)
+
+    def test_late_completion_after_cancel_does_not_restart_the_turn(self):
+        m = Engine(0)
+        m.feed(event("PreToolUse", 2, name="read_file"))
+        m.feed(event("Stop", 3, terminationReason="USER_CANCELED"))
+        m.feed(event("PostToolUse", 3.1, name="read_file"))
+        m.feed(event("PostInvocation", 3.2))
+        self.assertEqual(m.pick(3.3), "stopped")
+        self.assertEqual(m.pick(7), "idle")
+        self.assertEqual(m.pick(25), "idle")
+        m.feed(event("PreInvocation", 26))
+        m.feed(event("PostToolUse", 26.05, name="read_file"))
+        self.assertEqual(m.pick(26.06), "thinking")
+        m.feed(event("PostToolUse", 26.1, uid="next", name="write_file"))
+        self.assertEqual(m.pick(26.2), "coding")
+
+    def test_canceled_child_cannot_disrupt_sibling_with_same_call_id(self):
+        m = Engine(0)
+
+        def child(agent, kind, at, tool):
+            item = event(kind, at, name=tool, terminationReason="USER_CANCELED")
+            item["agent"] = agent
+            m.feed(item)
+
+        child("a", "PreToolUse", 1, "read_file")
+        child("b", "PreToolUse", 1.1, "write_file")
+        child("a", "Stop", 2, "")
+        child("a", "PreInvocation", 3, "")
+        child("a", "PostToolUse", 3.1, "read_file")
+        self.assertEqual(m.pick(3.2), "coding")
+        child("b", "PostToolUse", 3.3, "write_file")
+        self.assertEqual(m.counts["PostToolUse"], 1)
+
+    def test_distinct_post_only_calls_survive_a_turn_boundary(self):
+        m = Engine(0)
+        m.feed(event("PostToolUse", 1, uid="one", name="read_file"))
+        m.feed(event("Stop", 2, terminationReason="NO_TOOL_CALL", fullyIdle=True))
+        m.feed(event("PostToolUse", 3, uid="two", name="write_file"))
+        self.assertEqual(m.pick(3.1), "coding")
+        self.assertEqual(m.counts["PostToolUse"], 2)
+
+    def test_new_turn_drops_previous_replay(self):
+        m = Engine(0)
+        m.feed(event("PreToolUse", 1, name="read_file"))
+        m.feed(event("PostToolUse", 1.02, name="read_file"))
+        m.feed(event("Stop", 1.1, terminationReason="NO_TOOL_CALL", fullyIdle=True))
+        self.assertEqual(m.pick(1.12), "read")
+        m.feed(event("PreInvocation", 1.2, lastUserInput="/build"))
+        self.assertEqual(m.pick(1.25), "build")
+
+    def test_error_survives_immediate_model_retry(self):
+        m = Engine(0)
+        m.feed(event("PostToolUse", 1, error="failed"))
+        m.feed(event("PreInvocation", 1.01))
+        self.assertEqual(m.pick(1.05), "error")
+        self.assertEqual(m.pick(2.6), "thinking")
+        m.feed(event("Stop", 3, terminationReason="ERROR"))
+        m.feed(event("PreInvocation", 3.1))
+        self.assertEqual(m.pick(3.2), "thinking")
+
     def test_short_model_cycles(self):
         m = Engine(0)
         for n in range(10):
@@ -414,6 +487,29 @@ class Replay(unittest.TestCase):
 
 
 class Integration(unittest.TestCase):
+    def test_panel_metadata_follows_language_without_server_restart(self):
+        for lang, title in (("zh", "Mira · 猫爪"), ("en", "Mira · Paw"), ("zh", "Mira · 猫爪")):
+            with patch.object(panel, "language", return_value=lang):
+                tool = panel.dispatch("tools/list", {})["tools"][0]
+                self.assertEqual(tool["title"], title)
+                entries = tool["_meta"]["com.google.antigravity/ui"]["entrypoints"]
+                self.assertEqual({item["title"] for item in entries}, {title})
+                self.assertEqual(panel.dispatch("resources/list", {})["resources"][0]["name"], title)
+
+    def test_line_endings_are_ignored_only_in_text(self):
+        with tempfile.TemporaryDirectory() as d:
+            target, staged = Path(d) / "installed", Path(d) / "incoming"
+            for folder, ending in ((target, b"\r\n"), (staged, b"\n")):
+                (folder / "scripts").mkdir(parents=True)
+                (folder / "scripts/control.py").write_bytes(b"print(1)" + ending)
+                (folder / "plugin.json").write_bytes(b"{}" + ending)
+                (folder / "clip.webp").write_bytes(b"bytes\n")
+            with patch.object(setup_pet, "TARGET", target):
+                self.assertEqual(setup_pet.check_target(staged), "same")
+                (target / "clip.webp").write_bytes(b"bytes\r\n")
+                with self.assertRaises(RuntimeError):
+                    setup_pet.check_target(staged)
+
     def test_local_stdio(self):
         cmds = ["initialize", "tools/list", "resources/list", "ping"]
         lines = [
@@ -475,6 +571,31 @@ class Integration(unittest.TestCase):
             self.assertEqual(json.loads(path.with_suffix(".reply").read_bytes())["value"], "idea")
             self.assertFalse(path.exists())
 
+    def test_locked_reply_retries_the_read_without_sending_another_command(self):
+        def respond(path, request):
+            path.with_suffix(".reply").touch()
+
+        with (
+            tempfile.TemporaryDirectory() as d,
+            patch.object(control, "INBOX", Path(d)),
+            patch.object(control, "publish", side_effect=respond) as send,
+            patch.object(control.time, "sleep"),
+            patch.object(control, "start_player") as launch,
+        ):
+            for action in ("auto", "preview"):
+                reads = [PermissionError()] * 16 + [b'{"running":true}']
+                with patch.object(Path, "read_bytes", side_effect=reads):
+                    arg = "idea" if action == "preview" else None
+                    self.assertEqual(control.control(action, arg), {"running": True})
+                self.assertEqual(list(Path(d).iterdir()), [])
+            launch.assert_not_called()
+            self.assertEqual(send.call_count, 2)
+            with patch.object(Path, "read_bytes", side_effect=PermissionError):
+                with self.assertRaises(PermissionError):
+                    control.control("hide")
+            self.assertEqual(send.call_count, 3)
+            self.assertEqual(list(Path(d).iterdir()), [])
+
     def test_language_preference(self):
         with tempfile.TemporaryDirectory() as d, patch.object(control, "INBOX", Path(d) / "controls"):
             self.assertEqual(control.language(), "zh")
@@ -512,10 +633,16 @@ class Integration(unittest.TestCase):
             (target / "scripts/panel.html").write_bytes(b"panel\r\n")
             with (
                 patch.object(setup_pet, "TARGET", target),
+                patch.object(setup_pet, "V110_UI", {
+                    "scripts/pet.py": setup_pet.fingerprint(old),
+                    "scripts/panel.html": setup_pet.fingerprint(target / "scripts/panel.html"),
+                }),
                 patch.object(setup_pet, "V110_PLAYER", setup_pet.fingerprint(old)),
             ):
                 self.assertEqual(setup_pet.check_target(staged), "same")
                 (staged / "scripts/pet.py").write_bytes(b"new player")
+                self.assertEqual(setup_pet.check_target(staged), "legacy")
+                (staged / "scripts/panel.html").write_bytes(b"new panel")
                 self.assertEqual(setup_pet.check_target(staged), "legacy")
                 for name in ("scripts/pet.py", "scripts/panel.html", "mcp_config.json"):
                     path = target / name
@@ -524,6 +651,42 @@ class Integration(unittest.TestCase):
                     with self.subTest(name=name), self.assertRaises(RuntimeError):
                         setup_pet.check_target(staged)
                     path.write_bytes(original)
+
+    def test_windows_busy_stage_and_restore(self):
+        rename = Path.rename
+        for persistent in (False, True):
+            with self.subTest(persistent=persistent), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder) / "plugins"
+                target, staged = root / "mira-paw", Path(folder) / "stage"
+                target.mkdir(parents=True)
+                staged.mkdir()
+                (target / "version").write_text("old")
+                (staged / "version").write_text("new")
+                blocked = set()
+
+                def busy(path, destination):
+                    if destination == target and (path not in blocked or (persistent and path == staged)):
+                        blocked.add(path)
+                        exc = PermissionError("in use")
+                        exc.winerror = 5 if path == staged else 32
+                        raise exc
+                    return rename(path, destination)
+
+                with (
+                    patch.object(setup_pet, "ROOT", root), patch.object(setup_pet, "TARGET", target),
+                    patch.object(setup_pet, "WIN", True),
+                    patch.object(setup_pet, "check_target", return_value="legacy"),
+                    patch.object(Path, "rename", busy), patch("time.sleep"),
+                ):
+                    if persistent:
+                        with self.assertRaises(PermissionError):
+                            setup_pet.switch(staged)
+                        self.assertEqual((target / "version").read_text(), "old")
+                    else:
+                        setup_pet.switch(staged)
+                        self.assertEqual((target / "version").read_text(), "new")
+                        backup, = Path(folder).glob(".mira-backup-*/mira-paw")
+                        self.assertEqual((backup / "version").read_text(), "old")
 
     def test_rollback(self):
         with tempfile.TemporaryDirectory() as d:
